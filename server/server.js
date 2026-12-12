@@ -8,7 +8,7 @@ const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
 const rateLimit = require('express-rate-limit');
-const { slugify, User, Category, Brand, Product, Banner, Order, Rating } = require('./models');
+const { slugify, User, Category, Brand, Product, Banner, Order, Rating, Bill } = require('./models');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -418,6 +418,9 @@ app.get('/api/admin/orders', ...admin, wrap(async (req, res) => {
     Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     Order.countDocuments(filter)
   ]);
+  const bills = await Bill.find({ order: { $in: orders.map((o) => o._id) } }).select('_id order invoiceNo').lean();
+  const billByOrder = Object.fromEntries(bills.map((b) => [String(b.order), b]));
+  for (const o of orders) { const b = billByOrder[String(o._id)]; o.billId = b ? b._id : null; o.billInvoiceNo = b ? b.invoiceNo : ''; }
   res.json({ orders, total, page, limit });
 }));
 
@@ -459,6 +462,119 @@ app.get('/api/admin/sales', ...admin, wrap(async (req, res) => {
     productTotals[key].quantity += i.quantity; productTotals[key].amount += i.price * i.quantity;
   }
   res.json({ totalSales: agg[0] ? agg[0].total : 0, deliveredCount: agg[0] ? agg[0].count : 0, orders, topProducts: Object.values(productTotals).sort((a, b) => b.amount - a.amount).slice(0, 20) });
+}));
+
+
+// ---- Admin: bills (tax invoices) ----
+const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+function amountInWordsIndian(amount) {
+  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const two = (n) => (n < 20 ? ones[n] : `${tens[Math.floor(n / 10)]}${n % 10 ? ' ' + ones[n % 10] : ''}`);
+  const three = (n) => `${n >= 100 ? ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' : '') : ''}${n % 100 ? two(n % 100) : ''}`;
+  function words(n) {
+    if (n === 0) return 'Zero';
+    const parts = [];
+    const crore = Math.floor(n / 10000000); n %= 10000000;
+    const lakh = Math.floor(n / 100000); n %= 100000;
+    const thousand = Math.floor(n / 1000); n %= 1000;
+    if (crore) parts.push(`${words(crore)} Crore`);
+    if (lakh) parts.push(`${two(lakh)} Lakh`);
+    if (thousand) parts.push(`${two(thousand)} Thousand`);
+    if (n) parts.push(three(n));
+    return parts.join(' ');
+  }
+  const rupees = Math.floor(amount);
+  const paise = Math.round((amount - rupees) * 100);
+  return `${words(rupees)} Rupees${paise ? ` and Paise ${two(paise)}` : ''} Only`;
+}
+async function nextInvoiceNo() {
+  const bills = await Bill.find({ invoiceNo: /^PAL-\d+$/i }).select('invoiceNo').lean();
+  const max = bills.reduce((m, b) => Math.max(m, parseInt(String(b.invoiceNo).replace(/\D/g, ''), 10) || 0), 0);
+  return `PAL-${String(max + 1).padStart(4, '0')}`;
+}
+async function normalizeBill(body, excludeId) {
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  const items = rawItems
+    .filter((i) => i && String(i.particulars || '').trim())
+    .map((i) => {
+      const qty = Number(i.qty); const rate = Number(i.rate);
+      if (Number.isNaN(qty) || qty < 0) throw bad('Item quantity must be 0 or more');
+      if (Number.isNaN(rate) || rate < 0) throw bad('Item rate must be 0 or more');
+      return { particulars: String(i.particulars).trim(), hsn: String(i.hsn || '').trim(), qty, rate: r2(rate), amount: r2(qty * rate) };
+    });
+  if (!items.length) throw bad('Add at least one item in the bill');
+  const cgstPercent = body.cgstPercent === '' || body.cgstPercent == null ? 0 : Number(body.cgstPercent);
+  const sgstPercent = body.sgstPercent === '' || body.sgstPercent == null ? 0 : Number(body.sgstPercent);
+  if (Number.isNaN(cgstPercent) || cgstPercent < 0 || Number.isNaN(sgstPercent) || sgstPercent < 0) throw bad('GST percent must be 0 or more');
+  let invoiceNo = String(body.invoiceNo || '').trim();
+  if (!invoiceNo) invoiceNo = await nextInvoiceNo();
+  const dup = await Bill.findOne({ invoiceNo, ...(excludeId ? { _id: { $ne: excludeId } } : {}) }).select('_id').lean();
+  if (dup) throw Object.assign(new Error(`Invoice No. ${invoiceNo} already exists`), { status: 409 });
+  const subtotal = r2(items.reduce((sum, i) => sum + i.amount, 0));
+  const cgstAmount = r2(subtotal * cgstPercent / 100);
+  const sgstAmount = r2(subtotal * sgstPercent / 100);
+  const grandTotal = r2(subtotal + cgstAmount + sgstAmount);
+  const date = body.date ? new Date(body.date) : new Date();
+  if (Number.isNaN(date.getTime())) throw bad('Enter a valid bill date');
+  return {
+    invoiceNo, date,
+    customerName: String(body.customerName || '').trim(),
+    customerAddress: String(body.customerAddress || '').trim(),
+    customerMobile: String(body.customerMobile || '').trim(),
+    partyGstin: String(body.partyGstin || '').trim(),
+    partyState: String(body.partyState || 'Maharashtra').trim(),
+    partyStateCode: String(body.partyStateCode || '27').trim(),
+    items, cgstPercent, sgstPercent, subtotal, cgstAmount, sgstAmount, grandTotal,
+    amountInWords: amountInWordsIndian(grandTotal),
+    order: body.order && mongoose.isValidObjectId(body.order) ? body.order : null,
+    orderCode: String(body.orderCode || '').trim()
+  };
+}
+app.get('/api/admin/bills/next-invoice-no', ...admin, wrap(async (req, res) => {
+  res.json({ invoiceNo: await nextInvoiceNo() });
+}));
+app.get('/api/admin/bills', ...admin, wrap(async (req, res) => {
+  const { search = '', order = '' } = req.query;
+  const { page, limit, skip } = pageParams(req, 30);
+  const filter = {};
+  if (order && mongoose.isValidObjectId(order)) filter.order = order;
+  if (search) {
+    const rx = new RegExp(String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ invoiceNo: rx }, { customerName: rx }, { customerMobile: rx }, { orderCode: rx }];
+  }
+  const [bills, total] = await Promise.all([
+    Bill.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    Bill.countDocuments(filter)
+  ]);
+  res.json({ bills, total, page, limit });
+}));
+app.get('/api/admin/bills/:id', ...admin, wrap(async (req, res) => {
+  const bill = mongoose.isValidObjectId(req.params.id) ? await Bill.findById(req.params.id).lean() : null;
+  if (!bill) return res.status(404).json({ error: 'Bill not found' });
+  res.json({ bill });
+}));
+app.post('/api/admin/bills', ...admin, wrap(async (req, res) => {
+  const bill = await Bill.create(await normalizeBill(req.body || {}));
+  res.status(201).json({ bill });
+}));
+app.put('/api/admin/bills/:id', ...admin, wrap(async (req, res) => {
+  const existing = mongoose.isValidObjectId(req.params.id) ? await Bill.findById(req.params.id) : null;
+  if (!existing) return res.status(404).json({ error: 'Bill not found' });
+  Object.assign(existing, await normalizeBill(req.body || {}, existing._id));
+  await existing.save();
+  res.json({ bill: existing });
+}));
+app.delete('/api/admin/bills/:id', ...admin, wrap(async (req, res) => {
+  if (mongoose.isValidObjectId(req.params.id)) await Bill.findByIdAndDelete(req.params.id);
+  res.json({ ok: true });
+}));
+app.get('/api/admin/orders/:id', ...admin, wrap(async (req, res) => {
+  const order = mongoose.isValidObjectId(req.params.id) ? await Order.findById(req.params.id).lean() : null;
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  const bill = await Bill.findOne({ order: order._id }).select('_id invoiceNo').lean();
+  order.billId = bill ? bill._id : null; order.billInvoiceNo = bill ? bill.invoiceNo : '';
+  res.json({ order });
 }));
 
 // ---- Admin: products ----

@@ -3,11 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, compressSquareImage, inr, uploadImage } from './api';
 import { useStore } from './store';
 import { LanguageLine, Stars } from './components';
+import Bills from './bills';
 
 const TABS = [
   ['dashboard', 'Dashboard'], ['orders', 'Orders'], ['requests', 'Requests'],
   ['products', 'Products'], ['categories', 'Categories'],
-  ['banners', 'Banners'], ['customers', 'Customers'], ['sales', 'Sales'], ['ratings', 'Ratings']
+  ['banners', 'Banners'], ['customers', 'Customers'], ['bills', 'Bills'], ['sales', 'Sales'], ['ratings', 'Ratings']
 ];
 
 function beep() {
@@ -72,6 +73,7 @@ export default function AdminPage() {
       {section === 'categories' && <Categories />}
       {section === 'banners' && <Banners />}
       {section === 'customers' && <Customers />}
+      {section === 'bills' && <Bills />}
       {section === 'sales' && <Sales />}
       {section === 'ratings' && <AdminRatings />}
     </main>
@@ -106,6 +108,7 @@ function Dashboard() {
 
 function OrderRow({ order, compact, onChange }) {
   const { showToast } = useStore();
+  const navigate = useNavigate();
   async function act(path, body, msg) {
     try { await api(path, { method: 'POST', body }); showToast(msg); onChange && onChange(); }
     catch (e) { alert(e.message); }
@@ -126,6 +129,13 @@ function OrderRow({ order, compact, onChange }) {
         </ul>
         <p>Total: <strong className="notranslate" translate="no">{inr(order.total)}</strong> <span className="muted">+ delivery fee (decide on call)</span></p>
       </div>
+      {!compact && (
+        <div className="order-actions">
+          {order.billId
+            ? <button className="btn btn-outline btn-sm" onClick={() => navigate(`/admin/bills?bill=${order.billId}`)}>View Bill {order.billInvoiceNo || ''}</button>
+            : <button className="btn btn-outline btn-sm" onClick={() => navigate(`/admin/bills?order=${order._id}`)}>Create Bill</button>}
+        </div>
+      )}
       {!compact && order.status === 'new' && (
         <div className="order-actions">
           {order.priority === 'priority' && !order.acknowledged && (
