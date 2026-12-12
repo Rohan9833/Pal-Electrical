@@ -343,12 +343,12 @@ export function BillDocument({ bill }) {
           <colgroup><col className="bc-sr" /><col className="bc-part" /><col className="bc-hsn" /><col className="bc-qty" /><col className="bc-rate" /><col className="bc-rs" /><col className="bc-p" /></colgroup>
           <tbody>
             <tr>
-              <td colSpan="4" rowSpan="4" className="bill-rupees">RUPEES <span className="bill-fill bill-fill-wide">{bill.amountInWords}</span></td>
-              <td className="bill-total-label">TOTAL</td><td className="bill-right">{total.rs}</td><td className="bill-center">{total.p}</td>
+              <td colSpan="3" rowSpan="4" className="bill-rupees">RUPEES <span className="bill-fill bill-fill-wide">{bill.amountInWords}</span></td>
+              <td colSpan="2" className="bill-total-label">TOTAL</td><td className="bill-right">{total.rs}</td><td className="bill-center">{total.p}</td>
             </tr>
-            <tr><td className="bill-total-label">CGST&nbsp;&nbsp;{fmtNum(bill.cgstPercent)} %</td><td className="bill-right">{cgst.rs}</td><td className="bill-center">{cgst.p}</td></tr>
-            <tr><td className="bill-total-label">SGST&nbsp;&nbsp;{fmtNum(bill.sgstPercent)} %</td><td className="bill-right">{sgst.rs}</td><td className="bill-center">{sgst.p}</td></tr>
-            <tr><td className="bill-total-label">GRAND TOTAL</td><td className="bill-right"><strong>{grand.rs}</strong></td><td className="bill-center"><strong>{grand.p}</strong></td></tr>
+            <tr><td colSpan="2" className="bill-total-label">CGST&nbsp;&nbsp;{fmtNum(bill.cgstPercent)} %</td><td className="bill-right">{cgst.rs}</td><td className="bill-center">{cgst.p}</td></tr>
+            <tr><td colSpan="2" className="bill-total-label">SGST&nbsp;&nbsp;{fmtNum(bill.sgstPercent)} %</td><td className="bill-right">{sgst.rs}</td><td className="bill-center">{sgst.p}</td></tr>
+            <tr><td colSpan="2" className="bill-total-label">GRAND TOTAL</td><td className="bill-right"><strong>{grand.rs}</strong></td><td className="bill-center"><strong>{grand.p}</strong></td></tr>
           </tbody>
         </table>
         <div className="bill-footer">

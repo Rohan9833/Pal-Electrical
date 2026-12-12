@@ -510,7 +510,7 @@ font { background: transparent !important; box-shadow: none !important; }
 .bill-totals-table { border-top: 0; }
 .bill-totals-table td { height: auto; }
 .bill-rupees { font-weight: 700; line-height: 2.1; }
-.bill-total-label { font-weight: 800; white-space: nowrap; }
+.bill-total-label { font-weight: 800; white-space: nowrap; letter-spacing: -0.2px; }
 .bill-footer { display: flex; justify-content: space-between; gap: 20px; border-top: 2px solid #000; padding: 8px 10px 34px; color: #e30613; font-weight: 800; line-height: 1.45; }
 .bill-sign { text-align: right; }
 @media (max-width: 640px) {
@@ -526,6 +526,7 @@ font { background: transparent !important; box-shadow: none !important; }
   .bill-table th { font-size: 10.5px; }
   .bill-table th, .bill-table td { padding: 4px 4px; }
   .bill-table tbody td, .bill-blank td { height: 21px; }
+  .bill-total-label { font-size: 9.5px; }
   .bill-footer { padding-bottom: 24px; font-size: 10.5px; }
 }
 @page { size: A4 portrait; margin: 10mm; }
