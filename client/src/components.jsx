@@ -177,7 +177,7 @@ export function Header() {
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => { // debounce: don't hit server on every letter
       if (value.trim().length < 2) { setSuggestions([]); return; }
-      try { const d = await api(`/api/search/suggestions?q=${encodeURIComponent(value.trim())}`); setSuggestions(d.suggestions); }
+      try { const d = await api(`/api/search/suggestions?q=${encodeURIComponent(value.trim())}`); setSuggestions((d.suggestions || []).filter((s) => s && s.slug)); }
       catch { setSuggestions([]); }
     }, 300);
   }
@@ -211,7 +211,7 @@ export function Header() {
           <button type="submit" className="icon-btn" aria-label="Search"><Icon d={icons.search} size={19} /></button>
           {suggestions.length > 0 && (
             <ul className="suggestions">
-              {suggestions.map((s) => (
+              {suggestions.filter((s) => s && s.slug).map((s) => (
                 <li key={s.slug + s.label}><button type="button" onClick={() => { setSuggestions([]); navigate(`/product/${s.slug}`); }}>{s.label}</button></li>
               ))}
             </ul>

@@ -281,7 +281,7 @@ app.get('/api/products', wrap(async (req, res) => {
 app.get('/api/search/suggestions', wrap(async (req, res) => {
   const q = String(req.query.q || '').trim();
   if (q.length < 2) return res.json({ suggestions: [] });
-  const products = await Product.find({ hidden: { $ne: true } }).select('name brand categoryName subcategoryName searchText variants').limit(1000).lean();
+  const products = await Product.find({ hidden: { $ne: true } }).select('name slug brand categoryName subcategoryName searchText variants').limit(1000).lean();
   const seen = new Set(); const out = [];
   const scored = products.map((p) => ({ p, score: fuzzyScore(q, `${p.name} ${p.brand} ${p.categoryName} ${p.subcategoryName} ${p.searchText}`) }))
     .filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
