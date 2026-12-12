@@ -43,9 +43,10 @@ function connectDB() {
     .finally(() => { connecting = null; });
   return connecting;
 }
-// Actively wait for a live connection (used by seed-once on cold instances
+// Actively wait for a live connection (used on cold serverless instances
 // where the boot-time connect has not finished yet).
 async function ensureDB(timeoutMs = 45000) {
+  if (!process.env.MONGO_URI) return false;
   const deadline = Date.now() + timeoutMs;
   while (mongoose.connection.readyState !== 1 && Date.now() < deadline) {
     await connectDB();
@@ -91,25 +92,12 @@ const publicUser = (u) => ({ id: u._id, name: u.name, mobile: u.mobile || '', em
 
 app.get('/api/health', (req, res) => res.json({ ok: true, db: dbState, service: 'pal-electrical-api', time: new Date().toISOString() }));
 
-// TEMPORARY one-time seed endpoint (removed after initial seeding).
-// Disabled unless SEED_KEY env is set; requires exact x-seed-key header;
-// refuses when an admin or any product already exists.
-app.post('/api/seed-once', wrap(async (req, res) => {
-  const expected = process.env.SEED_KEY || '';
-  const provided = String(req.headers['x-seed-key'] || '');
-  const crypto = require('crypto');
-  const ok = expected.length > 0 && provided.length === expected.length
-    && crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
-  if (!ok) return res.status(404).json({ error: 'API route not found' });
-  if (!(await ensureDB())) return res.status(503).json({ error: 'Database not connected yet' });
-  const [adminExists, productCount] = await Promise.all([
-    User.exists({ role: 'admin' }), Product.countDocuments()
-  ]);
-  if (adminExists || productCount > 0) return res.status(409).json({ error: 'Already seeded' });
-  const { seedDatabase } = require('./seed');
-  const counts = await seedDatabase();
-  res.status(201).json({ ok: true, seeded: counts });
-}));
+// Cold serverless instances: wait for the DB connection before handling API
+// requests instead of letting Mongoose buffer-timeout after 10s.
+app.use('/api', (req, res, next) => {
+  if (mongoose.connection.readyState === 1) return next();
+  ensureDB(30000).then((ok) => (ok ? next() : res.status(503).json({ error: 'Database connecting, please retry' })));
+});
 
 // ================= AUTH =================
 app.post('/api/auth/register', wrap(async (req, res) => {
