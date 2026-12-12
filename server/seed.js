@@ -5,10 +5,10 @@ const { slugify, User, Category, Brand, Product, Banner } = require('./models');
 
 const img = (text) => `https://placehold.co/600x600/png?text=${encodeURIComponent(text)}`;
 
-async function main() {
-  if (!process.env.MONGO_URI) { console.error('Set MONGO_URI in server/.env first'); process.exit(1); }
-  await mongoose.connect(process.env.MONGO_URI);
-  console.log('Connected. Seeding Pal Electrical dummy data...');
+// Assumes mongoose is already connected. Idempotent: existing admin/categories/
+// brands/products/banner are skipped. Returns counts; never logs passwords.
+async function seedDatabase() {
+  let adminCreated = false;
 
   // Admin user (change password after first login!)
   const adminMobile = process.env.ADMIN_MOBILE || '9999999999';
@@ -16,7 +16,8 @@ async function main() {
   let admin = await User.findOne({ mobile: adminMobile });
   if (!admin) {
     admin = await User.create({ name: 'Rohan (Admin)', mobile: adminMobile, passwordHash: await bcrypt.hash(adminPassword, 10), role: 'admin' });
-    console.log(`Admin created: mobile ${adminMobile} / password ${adminPassword}  <-- CHANGE THIS`);
+    adminCreated = true;
+    console.log(`Admin created: mobile ${adminMobile} (password from ADMIN_PASSWORD env or dummy default - CHANGE IT)`);
   } else console.log('Admin already exists, skipped.');
 
   const catDefs = [
@@ -104,6 +105,7 @@ async function main() {
   ];
 
   let created = 0;
+  let bannerCreated = false;
   for (const p of products) {
     const slug = slugify(p.name);
     if (await Product.findOne({ slug })) continue;
@@ -127,11 +129,33 @@ async function main() {
       paragraph: 'Welcome to Pal Electrical Plumbing and Hardware online store! Order electrical, plumbing and hardware products from home. Same-day delivery in Andheri East, Andheri West, Jogeshwari, Vile Parle, Powai, Marol and Sakinaka. Call 9833247309 or 8104457588 for offers and repair services like motor rewinding and house wiring.',
       mediaUrl: img('Pal Electrical - Grand Opening Offer'), mediaType: 'image', active: true
     });
+    bannerCreated = true;
     console.log('Sample banner created.');
   }
 
-  console.log('Seed complete.');
+  const counts = {
+    adminCreated,
+    categories: await Category.countDocuments(),
+    brands: await Brand.countDocuments(),
+    productsCreated: created,
+    products: await Product.countDocuments(),
+    bannerCreated,
+    banners: await Banner.countDocuments()
+  };
+  console.log('Seed complete.', counts);
+  return counts;
+}
+
+async function main() {
+  if (!process.env.MONGO_URI) { console.error('Set MONGO_URI in server/.env first'); process.exit(1); }
+  await mongoose.connect(process.env.MONGO_URI);
+  console.log('Connected. Seeding Pal Electrical dummy data...');
+  await seedDatabase();
   await mongoose.disconnect();
 }
 
-main().catch((err) => { console.error(err); process.exit(1); });
+if (require.main === module) {
+  main().catch((err) => { console.error(err); process.exit(1); });
+}
+
+module.exports = { seedDatabase };
