@@ -291,15 +291,15 @@ export function CheckoutPage() {
     <main className="container narrow">
       <h1 className="page-title">Checkout</h1>
       <p className="muted">No online payment. We will call you to confirm payment &amp; delivery. Same-day delivery in Andheri &amp; nearby.</p>
-      <form onSubmit={placeOrder} className="form">
-        <label>Full Name<input required value={form.name} onChange={set('name')} autoComplete="name" /></label>
-        <label>Mobile Number<input required value={form.mobile} onChange={set('mobile')} inputMode="numeric" maxLength="10" autoComplete="tel" /></label>
-        <label>Full Address<textarea required value={form.address} onChange={set('address')} rows="3" placeholder="Flat / building / street / landmark" /></label>
+      <form onSubmit={placeOrder} className="form" autoComplete="off">
+        <label>Full Name<input required value={form.name} onChange={set('name')} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name="pal-name" data-lpignore="true" data-form-type="other" /></label>
+        <label>Mobile Number<input required value={form.mobile} onChange={set('mobile')} inputMode="numeric" maxLength="10" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name="pal-mobile" data-lpignore="true" data-form-type="other" /></label>
+        <label>Full Address<textarea required value={form.address} onChange={set('address')} rows="3" placeholder="Flat / building / street / landmark" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
         <label>Area
-          <input value={form.area} onChange={set('area')} list="priority-areas" placeholder="e.g. Andheri East" />
+          <input value={form.area} onChange={set('area')} list="priority-areas" placeholder="e.g. Andheri East" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
           <datalist id="priority-areas">{PRIORITY_AREAS.map((a) => <option key={a} value={a} />)}</datalist>
         </label>
-        <label>Pincode<input value={form.pincode} onChange={set('pincode')} inputMode="numeric" maxLength="6" /></label>
+        <label>Pincode<input value={form.pincode} onChange={set('pincode')} inputMode="numeric" maxLength="6" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
         <button type="button" className="btn btn-outline" onClick={useCurrentLocation}>Use My Current Location</button>
         {locMsg && <p className="muted">{locMsg}</p>}
         <LocationMap lat={latLng.lat} lng={latLng.lng} setLatLng={(lat, lng) => setLatLng({ lat, lng })} />
@@ -384,10 +384,10 @@ export function LoginPage() {
       <h1 className="page-title">{mode === 'login' ? 'Login' : 'Create Account'}</h1>
       <p className="muted">Login is optional — you can order as guest also. Logged-in customers get saved address &amp; details.</p>
       {googleClientId && <><div ref={googleRef} className="google-btn" /><p className="center muted">— or with mobile number —</p></>}
-      <form onSubmit={submit} className="form">
-        {mode === 'register' && <label>Full Name<input value={form.name} onChange={set('name')} autoComplete="name" /></label>}
-        <label>Mobile Number<input required value={form.mobile} onChange={set('mobile')} inputMode="numeric" maxLength="10" /></label>
-        <label>Password<input required type="password" value={form.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+      <form onSubmit={submit} className="form" autoComplete="off">
+        {mode === 'register' && <label>Full Name<input value={form.name} onChange={set('name')} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name="pal-name" data-lpignore="true" data-form-type="other" /></label>}
+        <label>Mobile Number<input required value={form.mobile} onChange={set('mobile')} inputMode="numeric" maxLength="10" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name="pal-mobile" data-lpignore="true" data-form-type="other" /></label>
+        <label>Password<input required type="password" value={form.password} onChange={set('password')} autoComplete={mode === 'login' ? 'off' : 'new-password'} name="pal-password" autoCorrect="off" autoCapitalize="off" spellCheck={false} data-lpignore="true" data-form-type="other" /></label>
         {error && <p className="alert alert-error">{error}</p>}
         <button className="btn btn-primary btn-lg">{mode === 'login' ? 'Login' : 'Register'}</button>
       </form>
@@ -437,11 +437,11 @@ export function AccountPage() {
       <h1 className="page-title">My Account</h1>
       {error && <p className="alert alert-error">{error}</p>}
       <h2 className="section-title">My Details</h2>
-      <form onSubmit={saveProfile} className="form">
-        <label>Name<input value={profile.name} onChange={setP('name')} /></label>
-        <label>Mobile<input value={profile.mobile} onChange={setP('mobile')} maxLength="10" inputMode="numeric" /></label>
-        <label>Email<input value={profile.email} onChange={setP('email')} type="email" /></label>
-        <label>New Password (leave blank to keep)<input type="password" value={profile.password} onChange={setP('password')} /></label>
+      <form onSubmit={saveProfile} className="form" autoComplete="off">
+        <label>Name<input value={profile.name} onChange={setP('name')} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+        <label>Mobile<input value={profile.mobile} onChange={setP('mobile')} maxLength="10" inputMode="numeric" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+        <label>Email<input value={profile.email} onChange={setP('email')} type="email" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+        <label>New Password (leave blank to keep)<input type="password" value={profile.password} onChange={setP('password')} autoComplete="new-password" name="pal-new-password" autoCorrect="off" autoCapitalize="off" spellCheck={false} data-lpignore="true" data-form-type="other" /></label>
         <button className="btn btn-primary">Save Details</button>
       </form>
 
@@ -450,13 +450,13 @@ export function AccountPage() {
         <div key={a._id} className="list-row"><div><strong>{a.label}</strong><p>{a.name} · {a.mobile}</p><p>{a.address}, {a.area} {a.pincode}</p></div>
           <button className="btn btn-ghost btn-sm" onClick={() => deleteAddress(a._id)}>Delete</button></div>
       ))}
-      <form onSubmit={addAddress} className="form">
-        <label>Label<input value={addr.label} onChange={setA('label')} /></label>
-        <label>Name<input value={addr.name} onChange={setA('name')} /></label>
-        <label>Mobile<input value={addr.mobile} onChange={setA('mobile')} maxLength="10" inputMode="numeric" /></label>
-        <label>Address<textarea required value={addr.address} onChange={setA('address')} rows="2" /></label>
-        <label>Area<input value={addr.area} onChange={setA('area')} list="priority-areas" /><datalist id="priority-areas">{PRIORITY_AREAS.map((a) => <option key={a} value={a} />)}</datalist></label>
-        <label>Pincode<input value={addr.pincode} onChange={setA('pincode')} maxLength="6" inputMode="numeric" /></label>
+      <form onSubmit={addAddress} className="form" autoComplete="off">
+        <label>Label<input value={addr.label} onChange={setA('label')} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+        <label>Name<input value={addr.name} onChange={setA('name')} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+        <label>Mobile<input value={addr.mobile} onChange={setA('mobile')} maxLength="10" inputMode="numeric" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+        <label>Address<textarea required value={addr.address} onChange={setA('address')} rows="2" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+        <label>Area<input value={addr.area} onChange={setA('area')} list="priority-areas" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /><datalist id="priority-areas">{PRIORITY_AREAS.map((a) => <option key={a} value={a} />)}</datalist></label>
+        <label>Pincode<input value={addr.pincode} onChange={setA('pincode')} maxLength="6" inputMode="numeric" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
         <button className="btn btn-outline">Add Address</button>
       </form>
 
@@ -494,10 +494,10 @@ export function RatingsPage() {
       <h1 className="page-title">Rate Our Website</h1>
       <p className="center"><Stars value={Math.round(data.average)} size={28} /><br />
         <strong className="notranslate" translate="no">{data.average} / 5</strong> from <span className="notranslate" translate="no">{data.count}</span> ratings</p>
-      <form onSubmit={submit} className="form">
-        <label>Your Name<input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} /></label>
+      <form onSubmit={submit} className="form" autoComplete="off">
+        <label>Your Name<input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name="pal-name" data-lpignore="true" data-form-type="other" /></label>
         <div className="center"><Stars value={form.stars} onChange={(n) => setForm((f) => ({ ...f, stars: n }))} size={34} /></div>
-        <label>Comment (optional)<textarea value={form.comment} onChange={(e) => setForm((f) => ({ ...f, comment: e.target.value }))} rows="3" /></label>
+        <label>Comment (optional)<textarea value={form.comment} onChange={(e) => setForm((f) => ({ ...f, comment: e.target.value }))} rows="3" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
         {error && <p className="alert alert-error">{error}</p>}
         <button className="btn btn-primary btn-lg">Submit Rating</button>
       </form>

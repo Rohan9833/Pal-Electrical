@@ -87,7 +87,7 @@ export function FilterBar({ filters, setFilters, brands, categories }) {
       {open && (
         <div className="filter-panel">
           <label>Sort
-            <select value={filters.sort} onChange={(e) => set('sort', e.target.value)}>
+            <select value={filters.sort} onChange={(e) => set('sort', e.target.value)} autoComplete="off">
               <option value="mixed">Mixed (recommended)</option>
               <option value="price-asc">Price: Low to High</option>
               <option value="price-desc">Price: High to Low</option>
@@ -95,19 +95,19 @@ export function FilterBar({ filters, setFilters, brands, categories }) {
             </select>
           </label>
           <label>Category
-            <select value={filters.category || ''} onChange={(e) => set('category', e.target.value)}>
+            <select value={filters.category || ''} onChange={(e) => set('category', e.target.value)} autoComplete="off">
               <option value="">All categories</option>
               {(categories || []).map((c) => <option key={c._id} value={c.name}>{c.name}</option>)}
             </select>
           </label>
           <label>Brand
-            <select value={filters.brand || ''} onChange={(e) => set('brand', e.target.value)} className="notranslate" translate="no">
+            <select value={filters.brand || ''} onChange={(e) => set('brand', e.target.value)} className="notranslate" translate="no" autoComplete="off">
               <option value="">All brands</option>
               {(brands || []).map((b) => <option key={b._id} value={b.name}>{b.name}</option>)}
             </select>
           </label>
-          <label>Min price<input type="number" min="0" value={filters.minPrice || ''} onChange={(e) => set('minPrice', e.target.value)} /></label>
-          <label>Max price<input type="number" min="0" value={filters.maxPrice || ''} onChange={(e) => set('maxPrice', e.target.value)} /></label>
+          <label>Min price<input type="number" min="0" value={filters.minPrice || ''} onChange={(e) => set('minPrice', e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+          <label>Max price<input type="number" min="0" value={filters.maxPrice || ''} onChange={(e) => set('maxPrice', e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
           <button className="btn btn-primary btn-sm" onClick={() => setOpen(false)}>Apply</button>
           <button className="btn btn-ghost btn-sm" onClick={() => { setFilters({ sort: 'mixed', category: '', brand: '', minPrice: '', maxPrice: '', page: 1 }); setOpen(false); }}>Clear</button>
         </div>
@@ -205,8 +205,8 @@ export function Header() {
       <header className="header">
         <button className="icon-btn" aria-label="Open menu" onClick={() => setMenuOpen(true)}><Icon d={icons.menu} /></button>
         <Link to="/" className="brand"><Logo size={38} /><span className="brand-name notranslate" translate="no">Pal Electrical</span></Link>
-        <form className="search-box" onSubmit={submitSearch} role="search">
-          <input value={query} onChange={(e) => onSearchChange(e.target.value)} placeholder="Search bulb, pipe, wire, tap..." aria-label="Search products" />
+        <form className="search-box" onSubmit={submitSearch} role="search" autoComplete="off">
+          <input value={query} onChange={(e) => onSearchChange(e.target.value)} placeholder="Search bulb, pipe, wire, tap..." aria-label="Search products" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
           <button type="button" className="icon-btn" aria-label="Voice search" onClick={voiceSearch}><Icon d={icons.mic} size={19} /></button>
           <button type="submit" className="icon-btn" aria-label="Search"><Icon d={icons.search} size={19} /></button>
           {suggestions.length > 0 && (

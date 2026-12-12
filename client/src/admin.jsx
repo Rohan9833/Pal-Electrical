@@ -152,8 +152,8 @@ function Orders({ priority, onAck }) {
     <section>
       <h2 className="section-title">{priority === 'request' ? 'Requests (Low Priority — outside Andheri area, auto-delete after 15 days)' : 'Orders (Andheri & Nearby)'}</h2>
       <div className="toolbar">
-        <input placeholder="Search name / mobile / order id" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+        <input placeholder="Search name / mobile / order id" value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+        <select value={status} onChange={(e) => setStatus(e.target.value)} autoComplete="off">
           <option value="">All status</option><option value="new">New</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option>
         </select>
         <button className="btn btn-outline btn-sm" onClick={load}>Refresh</button>
@@ -342,7 +342,7 @@ function Products() {
         ))}
       </div>
 
-      <form onSubmit={save} noValidate className="pf-layout">
+      <form onSubmit={save} noValidate className="pf-layout" autoComplete="off">
         <div className="pf-main">
           <section className="pf-card pf-variantof" id="pf-variantof">
             <header className="pf-card-head"><h3>Variant of</h3>{form.variantOf && <span className="pf-done">✓</span>}</header>
@@ -360,7 +360,7 @@ function Products() {
                 <input className="pf-input pf-parent-search" value={parentQuery}
                   onChange={(e) => { setParentQuery(e.target.value); setParentOpen(true); }}
                   onFocus={() => setParentOpen(true)}
-                  placeholder="Or search existing product — this item is a variant of…" />
+                  placeholder="Or search existing product — this item is a variant of…" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
                 {parentOpen && (
                   <div className="pf-parent-list">
                     {parentMatches.map((p) => (
@@ -407,14 +407,14 @@ function Products() {
           <section className="pf-card" id="pf-details">
             <header className="pf-card-head"><h3>2. Product Details</h3>{form.name.trim() && <span className="pf-done">✓</span>}</header>
             <label className="pf-field">Product Name *
-              <input className="pf-input" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. LED Bulb" /></label>
+              <input className="pf-input" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. LED Bulb" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name="pal-name" data-lpignore="true" data-form-type="other" /></label>
             <label className="pf-field">Brand
-              <input className="pf-input notranslate" translate="no" value={form.brand} onChange={(e) => set('brand', e.target.value)} placeholder="Enter brand name (e.g. Philips)" /></label>
+              <input className="pf-input notranslate" translate="no" value={form.brand} onChange={(e) => set('brand', e.target.value)} placeholder="Enter brand name (e.g. Philips)" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
             <label className="pf-field">Description
-              <textarea className="pf-input" value={form.description} onChange={(e) => set('description', e.target.value)} rows="3" placeholder="e.g. Energy saving LED bulb, bright white light, 1 year warranty." /></label>
+              <textarea className="pf-input" value={form.description} onChange={(e) => set('description', e.target.value)} rows="3" placeholder="e.g. Energy saving LED bulb, bright white light, 1 year warranty." autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
             <div className="pf-toggles">
-              <label className="pf-toggle"><input type="checkbox" checked={form.featured} onChange={(e) => set('featured', e.target.checked)} /><span>Featured / Best Seller</span></label>
-              <label className="pf-toggle"><input type="checkbox" checked={form.hidden} onChange={(e) => set('hidden', e.target.checked)} /><span>Hidden from website</span></label>
+              <label className="pf-toggle"><input type="checkbox" checked={form.featured} onChange={(e) => set('featured', e.target.checked)} autoComplete="off" /><span>Featured / Best Seller</span></label>
+              <label className="pf-toggle"><input type="checkbox" checked={form.hidden} onChange={(e) => set('hidden', e.target.checked)} autoComplete="off" /><span>Hidden from website</span></label>
             </div>
           </section>
 
@@ -432,14 +432,14 @@ function Products() {
               ))}
               <label className="pf-photo-add">
                 <span className="pf-plus">+</span><span>Upload Photo</span>
-                <input type="file" accept="image/*" hidden onChange={(e) => { if (e.target.files[0]) handleUpload(e.target.files[0]); e.target.value = ''; }} />
+                <input type="file" accept="image/*" hidden onChange={(e) => { if (e.target.files[0]) handleUpload(e.target.files[0]); e.target.value = ''; }} autoComplete="off" />
               </label>
             </div>
             <p className="muted pf-hint">First photo is the main photo{form.variantOf && !editing ? ' for this variant (parent photo used if none)' : ''}. Photos auto square-crop + compress.</p>
             <details className="pf-url">
               <summary>Paste photo URL instead</summary>
               <div className="pf-url-row">
-                <input className="pf-input" value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="https://…" />
+                <input className="pf-input" value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="https://…" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => { if (photoUrl.trim()) { set('images', [...photos, photoUrl.trim()]); setPhotoUrl(''); } }}>Add</button>
               </div>
             </details>
@@ -448,21 +448,21 @@ function Products() {
           <section className="pf-card" id="pf-price">
             <header className="pf-card-head"><h3>Price &amp; Details</h3>{form.price !== '' && <span className="pf-done">✓</span>}</header>
             <label className="pf-field">Variant Name <small>(optional — auto-made from details + brand)</small>
-              <input className="pf-input" value={form.variantLabel} onChange={(e) => set('variantLabel', e.target.value)} placeholder="e.g. 12W Philips" /></label>
+              <input className="pf-input" value={form.variantLabel} onChange={(e) => set('variantLabel', e.target.value)} placeholder="e.g. 12W Philips" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
             <div className="pf-price-row">
               <label className="pf-field">Price ₹ *
-                <input className="pf-input" type="number" inputMode="decimal" min="0" value={form.price} onChange={(e) => set('price', e.target.value)} placeholder="129" /></label>
+                <input className="pf-input" type="number" inputMode="decimal" min="0" value={form.price} onChange={(e) => set('price', e.target.value)} placeholder="129" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
               <label className="pf-field">MRP ₹ <small>(optional)</small>
-                <input className="pf-input" type="number" inputMode="decimal" min="0" value={form.mrp} onChange={(e) => set('mrp', e.target.value)} placeholder="199" /></label>
+                <input className="pf-input" type="number" inputMode="decimal" min="0" value={form.mrp} onChange={(e) => set('mrp', e.target.value)} placeholder="199" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
               {discount > 0 && <span className="pf-off">{discount}% OFF</span>}
             </div>
             <p className="pf-label">Details (size, watt, material…)</p>
             <div className="pf-attrs">
               {form.attributes.map((a, ai) => (
                 <div key={ai} className="pf-attr">
-                  <input className="pf-input pf-attr-key" placeholder="Field" value={a.key} onChange={(e) => setAttr(ai, 'key', e.target.value)} />
+                  <input className="pf-input pf-attr-key" placeholder="Field" value={a.key} onChange={(e) => setAttr(ai, 'key', e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
                   <span className="pf-attr-colon">:</span>
-                  <input className="pf-input" placeholder="Value" value={a.value} onChange={(e) => setAttr(ai, 'value', e.target.value)} />
+                  <input className="pf-input" placeholder="Value" value={a.value} onChange={(e) => setAttr(ai, 'value', e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
                   <button type="button" className="pf-attr-x" aria-label="Remove field" onClick={() => set('attributes', form.attributes.filter((_, j) => j !== ai))}>×</button>
                 </div>
               ))}
@@ -520,11 +520,11 @@ function Products() {
         <div className="toolbar">
           <button className="btn btn-outline btn-sm" onClick={downloadTemplate}>Download CSV Template</button>
           <label className="file-label inline">Import CSV (Excel template saved as CSV)
-            <input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files[0] && importCsv(e.target.files[0])} /></label>
+            <input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files[0] && importCsv(e.target.files[0])} autoComplete="off" /></label>
         </div>
         <div className="toolbar">
-          <input type="number" placeholder="Percent e.g. 5 or -5" value={bulkPercent} onChange={(e) => setBulkPercent(e.target.value)} />
-          <select value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)}>
+          <input type="number" placeholder="Percent e.g. 5 or -5" value={bulkPercent} onChange={(e) => setBulkPercent(e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+          <select value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)} autoComplete="off">
             <option value="">All categories</option>
             {categories.map((c) => <option key={c._id} value={c.name}>{c.name}</option>)}
           </select>
@@ -533,7 +533,7 @@ function Products() {
       </div>
 
       <h2 className="section-title">All Products</h2>
-      <div className="toolbar"><input placeholder="Search products in admin..." value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      <div className="toolbar"><input placeholder="Search products in admin..." value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></div>
       {products.map((p) => (
         <div key={p._id} className="pf-product-block">
           <div className="list-row">
@@ -619,10 +619,10 @@ function Categories() {
   return (
     <section>
       <h2 className="section-title">Categories &amp; Subcategories</h2>
-      <form onSubmit={save} className="form admin-form">
-        <label>Name<input required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Lighting" /></label>
+      <form onSubmit={save} className="form admin-form" autoComplete="off">
+        <label>Name<input required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Lighting" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} name="pal-name" data-lpignore="true" data-form-type="other" /></label>
         <label>Parent Category (leave empty for main category)
-          <select value={form.parent} onChange={(e) => setForm((f) => ({ ...f, parent: e.target.value }))}>
+          <select value={form.parent} onChange={(e) => setForm((f) => ({ ...f, parent: e.target.value }))} autoComplete="off">
             <option value="">— Main category —</option>
             {roots.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
           </select></label>
@@ -663,8 +663,8 @@ function SimpleCrud({ title, path, fields }) {
   return (
     <section>
       <h2 className="section-title">{title}</h2>
-      <form onSubmit={save} className="form admin-form">
-        {fields.map(([k, label]) => <label key={k}>{label}<input required value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} /></label>)}
+      <form onSubmit={save} className="form admin-form" autoComplete="off">
+        {fields.map(([k, label]) => <label key={k}>{label}<input required value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>)}
         <div className="quick-row"><button className="btn btn-primary">{editingId ? 'Save' : `Add ${title.slice(0, -1)}`}</button>
           {editingId && <button type="button" className="btn btn-ghost" onClick={() => setEditingId(null)}>Cancel</button>}</div>
       </form>
@@ -706,20 +706,20 @@ function Banners() {
   return (
     <section>
       <h2 className="section-title">Homepage Banners (optional, multiple allowed)</h2>
-      <form onSubmit={save} className="form admin-form">
-        <label>Banner Title (shown on banner + detail page)<input required value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Diwali Scheme" /></label>
-        <label>Detail Page Paragraph<textarea value={form.paragraph} onChange={(e) => set('paragraph', e.target.value)} rows="4" placeholder="Full scheme details shown when customer clicks the banner..." /></label>
-        <label>Image / Video URL<input required value={form.mediaUrl} onChange={(e) => set('mediaUrl', e.target.value)} placeholder="https://..." /></label>
-        <label className="file-label">Or upload banner image/video<input type="file" accept="image/*,video/*" onChange={(e) => e.target.files[0] && uploadBanner(e.target.files[0])} /></label>
+      <form onSubmit={save} className="form admin-form" autoComplete="off">
+        <label>Banner Title (shown on banner + detail page)<input required value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Diwali Scheme" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+        <label>Detail Page Paragraph<textarea value={form.paragraph} onChange={(e) => set('paragraph', e.target.value)} rows="4" placeholder="Full scheme details shown when customer clicks the banner..." autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+        <label>Image / Video URL<input required value={form.mediaUrl} onChange={(e) => set('mediaUrl', e.target.value)} placeholder="https://..." autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+        <label className="file-label">Or upload banner image/video<input type="file" accept="image/*,video/*" onChange={(e) => e.target.files[0] && uploadBanner(e.target.files[0])} autoComplete="off" /></label>
         <div className="form-grid">
-          <label>Type<select value={form.mediaType} onChange={(e) => set('mediaType', e.target.value)}><option value="image">Image</option><option value="video">Video</option></select></label>
-          <label>Start Date/Time<input type="datetime-local" value={form.startAt} onChange={(e) => set('startAt', e.target.value)} /></label>
-          <label>End Date/Time<input type="datetime-local" value={form.endAt} onChange={(e) => set('endAt', e.target.value)} /></label>
-          <label>Sort Order<input type="number" value={form.sortOrder} onChange={(e) => set('sortOrder', e.target.value)} /></label>
+          <label>Type<select value={form.mediaType} onChange={(e) => set('mediaType', e.target.value)} autoComplete="off"><option value="image">Image</option><option value="video">Video</option></select></label>
+          <label>Start Date/Time<input type="datetime-local" value={form.startAt} onChange={(e) => set('startAt', e.target.value)} autoComplete="off" /></label>
+          <label>End Date/Time<input type="datetime-local" value={form.endAt} onChange={(e) => set('endAt', e.target.value)} autoComplete="off" /></label>
+          <label>Sort Order<input type="number" value={form.sortOrder} onChange={(e) => set('sortOrder', e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
         </div>
         <div className="check-row">
-          <label><input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} /> Active</label>
-          <label><input type="checkbox" checked={form.manuallyEnded} onChange={(e) => set('manuallyEnded', e.target.checked)} /> Manually ended</label>
+          <label><input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} autoComplete="off" /> Active</label>
+          <label><input type="checkbox" checked={form.manuallyEnded} onChange={(e) => set('manuallyEnded', e.target.checked)} autoComplete="off" /> Manually ended</label>
         </div>
         <div className="quick-row"><button className="btn btn-primary">{editingId ? 'Save Banner' : 'Add Banner'}</button>
           {editingId && <button type="button" className="btn btn-ghost" onClick={() => { setForm(empty); setEditingId(null); }}>Cancel</button>}</div>
@@ -773,7 +773,7 @@ function Customers() {
   return (
     <section>
       <h2 className="section-title">Customers</h2>
-      <div className="toolbar"><input placeholder="Search name / mobile / email" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      <div className="toolbar"><input placeholder="Search name / mobile / email" value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></div>
       {customers.length === 0 && <p className="muted">No registered customers yet.</p>}
       {customers.map((c) => (
         <div key={c.id} className="list-row">
@@ -803,7 +803,7 @@ function Sales() {
         {[['day', 'Today'], ['custom', 'Date to Date'], ['month', 'This Month'], ['year', 'This Year'], ['all', 'All']].map(([k, label]) => (
           <button key={k} className={`btn btn-sm ${range === k ? 'btn-primary' : 'btn-outline'}`} onClick={() => setRange(k)}>{label}</button>
         ))}
-        {range === 'custom' && <><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></>}
+        {range === 'custom' && <><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} autoComplete="off" /><input type="date" value={to} onChange={(e) => setTo(e.target.value)} autoComplete="off" /></>}
       </div>
       {error && <p className="alert alert-error">{error}</p>}
       {data && <>
