@@ -23,18 +23,39 @@ app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 1200, standardHeaders
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // ---- Retryable DB connection (hotel-project lesson: never crash-loop) ----
+// Idempotent: concurrent callers share one in-flight connect, and only one
+// retry timer is ever pending (serverless cold instances flap otherwise).
 let dbState = 'disconnected';
-async function connectDB() {
-  if (!process.env.MONGO_URI) { dbState = 'no-uri'; console.warn('MONGO_URI not set'); return; }
-  try {
-    await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 8000 });
-    dbState = 'connected'; console.log('MongoDB connected');
-  } catch (err) {
-    dbState = 'error'; console.error('MongoDB connection failed, retrying in 10s:', err.message);
-    setTimeout(connectDB, 10000);
-  }
+let connecting = null;
+let retryTimer = null;
+function connectDB() {
+  if (!process.env.MONGO_URI) { dbState = 'no-uri'; console.warn('MONGO_URI not set'); return Promise.resolve(false); }
+  if (mongoose.connection.readyState === 1) { dbState = 'connected'; return Promise.resolve(true); }
+  if (connecting) return connecting;
+  connecting = mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 15000 })
+    .then(() => { dbState = 'connected'; console.log('MongoDB connected'); return true; })
+    .catch((err) => {
+      dbState = 'error';
+      console.error('MongoDB connection failed, retrying in 10s:', err.message);
+      if (!retryTimer) retryTimer = setTimeout(() => { retryTimer = null; connectDB(); }, 10000);
+      return false;
+    })
+    .finally(() => { connecting = null; });
+  return connecting;
 }
-mongoose.connection.on('disconnected', () => { dbState = 'disconnected'; });
+// Actively wait for a live connection (used by seed-once on cold instances
+// where the boot-time connect has not finished yet).
+async function ensureDB(timeoutMs = 45000) {
+  const deadline = Date.now() + timeoutMs;
+  while (mongoose.connection.readyState !== 1 && Date.now() < deadline) {
+    await connectDB();
+    if (mongoose.connection.readyState === 1) break;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return mongoose.connection.readyState === 1;
+}
+mongoose.connection.on('connected', () => { dbState = 'connected'; });
+mongoose.connection.on('disconnected', () => { if (dbState === 'connected') dbState = 'disconnected'; });
 connectDB();
 
 const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((err) => {
@@ -80,7 +101,7 @@ app.post('/api/seed-once', wrap(async (req, res) => {
   const ok = expected.length > 0 && provided.length === expected.length
     && crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
   if (!ok) return res.status(404).json({ error: 'API route not found' });
-  if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'Database not connected yet' });
+  if (!(await ensureDB())) return res.status(503).json({ error: 'Database not connected yet' });
   const [adminExists, productCount] = await Promise.all([
     User.exists({ role: 'admin' }), Product.countDocuments()
   ]);
