@@ -327,3 +327,147 @@ font { background: transparent !important; box-shadow: none !important; }
 .pf-variant-row .grow { min-width: 0; }
 .pf-variant-row p { margin: 2px 0 0; font-size: 13px; }
 .pf-thumb-sm { width: 44px; height: 44px; }
+
+/* ===== Admin mobile compact pass (admin only, customer side untouched) =====
+   ~15-25% smaller elements on phones. Inputs use 15px font as a compromise:
+   slightly smaller than the 16px no-zoom size, with reduced padding/height. */
+@media (max-width: 640px) {
+  .admin { padding: 8px 8px 26px; font-size: 13px; line-height: 1.38; }
+  .admin .page-title { font-size: 19px; margin: 6px 0 9px; }
+  .admin .section-title { font-size: 15.5px; margin: 14px 0 7px; }
+  .admin h3 { font-size: 14px; }
+  .admin p { margin: 6px 0; }
+  .admin-head { gap: 6px; }
+  .admin-head h1 { font-size: 18px; margin: 4px 0; }
+  .admin-tabs { gap: 5px; padding: 6px 0; }
+  .admin-tabs a { padding: 5px 10px; font-size: 12.5px; }
+  .admin .alert { padding: 7px 10px; border-radius: 8px; font-size: 13px; }
+  .admin .alert-banner { padding: 8px 10px; gap: 8px; border-radius: 10px; margin-top: 7px; font-size: 13px; }
+
+  /* Buttons */
+  .admin .btn { padding: 7px 11px; font-size: 13px; border-radius: 8px; gap: 5px; }
+  .admin .btn-sm { padding: 5px 8px; font-size: 12px; border-radius: 7px; }
+  .admin .btn-lg { padding: 10px 16px; font-size: 14px; }
+  .admin .link-btn { font-size: 13px; }
+
+  /* Inputs / forms */
+  .admin input, .admin select, .admin textarea { padding: 7px 9px; font-size: 15px; border-radius: 8px; }
+  .admin .form { gap: 9px; }
+  .admin .form label { gap: 4px; font-size: 12.5px; }
+  .admin .form-grid { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+  .admin .admin-form, .admin .admin-tools { padding: 10px; border-radius: 10px; }
+  .admin .admin-tools { margin-top: 10px; }
+  .admin .check-row { gap: 12px; }
+  .admin .check-row input, .admin .form label input[type="checkbox"] { width: 16px; height: 16px; }
+  .admin .file-label { font-size: 12.5px; gap: 4px; }
+  .admin .toolbar, .admin .quick-row { gap: 6px; margin: 7px 0; }
+  .admin .toolbar input, .admin .toolbar select { min-width: 128px; }
+
+  /* Dashboard */
+  .admin .stat-grid { gap: 7px; margin: 6px 0 10px; }
+  .admin .stat-card { padding: 9px 10px; border-top-width: 3px; border-radius: 10px; gap: 2px; }
+  .admin .stat-card span { font-size: 11.5px; }
+  .admin .stat-card strong { font-size: 19px; }
+
+  /* Orders / lists / rows */
+  .admin .order-row { padding: 9px; gap: 9px; margin-bottom: 7px; border-radius: 10px; }
+  .admin .order-main { min-width: 0; flex: 1 1 200px; }
+  .admin .order-main p { margin: 3px 0; }
+  .admin .order-items { margin: 4px 0; padding-left: 16px; }
+  .admin .order-actions { gap: 6px; }
+  .admin .list-row { padding: 8px 9px; gap: 8px; margin-bottom: 6px; border-radius: 10px; }
+  .admin .list-row p { margin: 2px 0; }
+  .admin .list-row.indent { margin-left: 14px; }
+  .admin .thumb { width: 44px; height: 44px; border-radius: 7px; }
+  .admin .tag { font-size: 10.5px; padding: 1px 6px; margin-left: 4px; }
+  .admin .pagination { gap: 9px; margin: 14px 0 4px; font-size: 13px; }
+  .admin .pagination button { padding: 6px 11px; border-radius: 8px; font-size: 13px; }
+  .admin .variant-editor { padding: 9px; gap: 8px; border-radius: 10px; }
+  .admin .attr-row { gap: 6px; }
+  .admin .toast { bottom: 14px; padding: 8px 14px; font-size: 13px; max-width: calc(100vw - 24px); text-align: center; }
+
+  /* Add/Edit Product form */
+  .admin .pf-steps { top: 52px; padding: 6px 7px; gap: 2px; border-radius: 11px; margin-bottom: 8px; }
+  .admin .pf-step { gap: 5px; padding: 2px 1px; min-height: 36px; }
+  .admin .pf-step-dot { width: 24px; height: 24px; font-size: 12px; border-width: 1.5px; }
+  .admin .pf-step-text strong { font-size: 11px; }
+  .admin .pf-step-text small { font-size: 10px; max-width: 56px; }
+  .admin .pf-step-line { height: 2px; min-width: 10px; }
+  .admin .pf-layout, .admin .pf-main { gap: 8px; }
+  .admin .pf-card { padding: 10px; border-radius: 11px; scroll-margin-top: 112px; }
+  .admin .pf-card-head { padding-bottom: 6px; margin-bottom: 8px; gap: 8px; }
+  .admin .pf-card-head h3 { font-size: 14px; }
+  .admin .pf-done { width: 20px; height: 20px; font-size: 12px; }
+  .admin .pf-label { font-size: 12.5px; margin: 10px 0 6px; }
+  .admin .pf-chips { gap: 6px; }
+  .admin .pf-chip { padding: 6px 12px; min-height: 36px; font-size: 13px; }
+  .admin .pf-chip-sm { padding: 5px 10px; min-height: 32px; font-size: 12px; }
+  .admin .pf-field { gap: 4px; font-size: 12.5px; margin-bottom: 9px; }
+  .admin .pf-input { font-size: 15px; padding: 7px 9px; border-radius: 8px; min-height: 38px; }
+  .admin .pf-toggles { gap: 7px; }
+  .admin .pf-toggle { gap: 6px; padding: 6px 11px; font-size: 12.5px; min-height: 36px; }
+  .admin .pf-toggle input { width: 16px; height: 16px; }
+  .admin .pf-photos { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 7px; }
+  .admin .pf-photo { border-radius: 9px; }
+  .admin .pf-main-badge { top: 4px; left: 4px; font-size: 9px; padding: 1px 5px; }
+  .admin .pf-photo-x { width: 24px; height: 24px; font-size: 15px; }
+  .admin .pf-photo-main { font-size: 10.5px; padding: 4px 3px; }
+  .admin .pf-photo-add { border-radius: 9px; font-size: 11.5px; padding: 4px; }
+  .admin .pf-plus { font-size: 26px; }
+  .admin .pf-hint { font-size: 11.5px; margin-top: 6px; }
+  .admin .pf-url { margin-top: 7px; font-size: 13px; }
+  .admin .pf-url summary { padding: 4px 0; }
+  .admin .pf-url-row { gap: 6px; }
+  .admin .pf-variant { padding: 9px; margin-bottom: 9px; border-radius: 10px; }
+  .admin .pf-variant-head { margin-bottom: 7px; gap: 6px; }
+  .admin .pf-variant-grid { grid-template-columns: 64px minmax(0, 1fr); gap: 9px; }
+  .admin .pf-variant-photo { width: 64px; height: 64px; border-radius: 9px; }
+  .admin .pf-variant-fields .pf-field { margin-bottom: 7px; }
+  .admin .pf-price-row { gap: 7px; }
+  .admin .pf-off { font-size: 11.5px; padding: 5px 7px; border-radius: 7px; }
+  .admin .pf-attrs { gap: 6px; }
+  .admin .pf-attr { gap: 5px; grid-template-columns: minmax(0, .85fr) auto minmax(0, 1.15fr) 30px; }
+  .admin .pf-attr-x { width: 30px; height: 38px; font-size: 16px; border-radius: 8px; }
+  .admin .pf-suggest { margin-top: 7px; }
+  .admin .pf-add-variant { min-height: 40px; }
+
+  /* Variant-of selector + product/variant rows */
+  .admin .pf-parent-search { margin-top: 7px; }
+  .admin .pf-parent-list { gap: 5px; margin-top: 6px; max-height: 260px; }
+  .admin .pf-parent-row { gap: 8px; padding: 6px 8px; min-height: 46px; border-radius: 10px; }
+  .admin .pf-parent-add { font-size: 11px; padding: 4px 8px; }
+  .admin .pf-parent-selected { gap: 8px; }
+  .admin .pf-product-block { padding: 6px 8px; margin-bottom: 7px; border-radius: 11px; }
+  .admin .pf-product-block .list-row { padding: 3px 0; }
+  .admin .pf-variant-rows { gap: 3px; padding-top: 5px; }
+  .admin .pf-variant-row { gap: 7px; padding: 4px 1px; }
+  .admin .pf-variant-row p { font-size: 11.5px; margin-top: 1px; }
+  .admin .pf-thumb-sm { width: 34px; height: 34px; }
+
+  /* Live preview (inside admin only) */
+  .admin .pf-preview-toggle { padding: 8px 11px; min-height: 38px; font-size: 13px; border-radius: 10px 10px 0 0; }
+  .admin .pf-preview { border-radius: 0 0 10px 10px; }
+  .admin .pf-preview .card-body { padding: 8px; gap: 2px; }
+  .admin .pf-preview .card-brand { font-size: 10.5px; }
+  .admin .pf-preview .card-name { font-size: 13.5px; }
+  .admin .pf-preview .card-variant { font-size: 11.5px; }
+  .admin .pf-preview .price { gap: 5px; }
+  .admin .pf-preview .price strong { font-size: 15px; }
+  .admin .pf-preview .price s { font-size: 12.5px; }
+  .admin .pf-preview .price em { font-size: 11.5px; }
+  .admin .pf-preview-attrs { font-size: 11px; }
+
+  /* Sticky save bar */
+  .admin .pf-actionbar { padding: 7px; gap: 7px; border-radius: 11px; margin-bottom: 2px; }
+  .admin .pf-save { min-height: 42px; font-size: 14.5px; border-radius: 10px; }
+}
+
+/* Extra-small phones: one more notch down */
+@media (max-width: 400px) {
+  .admin { padding: 7px 7px 24px; font-size: 12.5px; }
+  .admin .pf-card { padding: 9px; }
+  .admin .pf-chip { padding: 5px 10px; min-height: 34px; font-size: 12.5px; }
+  .admin .pf-photos { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+  .admin .stat-card strong { font-size: 17px; }
+  .admin .pf-step-text small { display: none; }
+}
