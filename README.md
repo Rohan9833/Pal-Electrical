@@ -125,13 +125,13 @@ Other root scripts: `npm run client`, `npm run server`, `npm run build`.
   (polling + acknowledge endpoint, WebAudio beep, no audio file).
 - Orders: customer number/address/map pin/products; only **Delivered / Cancelled** buttons;
   delivered orders auto-save price + products for sales. Requests auto-delete after 15 days.
-- Products: add/edit/delete/hide/show/featured/duplicate, admin search, dynamic variant editor,
+- Products: add one item at a time (brand is free text); use "Variant of" to attach an item as a variant of an existing product; edit per variant; hide/show/featured/duplicate, admin search,
   bulk price change %, bulk CSV import (template in `templates/products-template.csv` —
   fill it in Excel and save as CSV; one row per variant, `variantAttributes` like `Watt=9W;Brand=Philips`,
   multiple image URLs separated by `|`).
 - Image upload with client-side square crop + compression; Cloudinary if configured,
   else local `server/uploads/`. Image URLs can also be pasted directly.
-- Categories/subcategories/brands CRUD; banners CRUD with schedule/manual end/detail content.
+- Categories/subcategories CRUD; banners CRUD with schedule/manual end/detail content.
 - Customers: **Login as Customer** (impersonation, clearly bannered, exit back to admin),
   password reset, edit details.
 - Sales report page: day / date-to-date / month / year / all filters + top products.

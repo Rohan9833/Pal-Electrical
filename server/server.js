@@ -177,7 +177,19 @@ app.get('/api/categories', wrap(async (req, res) => {
   const roots = cats.filter((c) => !c.parent).map((c) => ({ ...c, subcategories: cats.filter((s) => String(s.parent) === String(c._id)) }));
   res.json({ categories: roots });
 }));
-app.get('/api/brands', wrap(async (req, res) => res.json({ brands: await Brand.find().sort({ name: 1 }).lean() })));
+app.get('/api/brands', wrap(async (req, res) => {
+  const [productBrands, variantBrands] = await Promise.all([
+    Product.distinct('brand', { hidden: { $ne: true } }),
+    Product.distinct('variants.brand', { hidden: { $ne: true } })
+  ]);
+  const seen = new Map();
+  for (const b of [...productBrands, ...variantBrands]) {
+    const name = String(b || '').trim();
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+  }
+  const brands = [...seen.values()].sort((a, b) => a.localeCompare(b)).map((name) => ({ _id: name, name }));
+  res.json({ brands });
+}));
 
 app.get('/api/banners', wrap(async (req, res) => {
   const now = new Date();
@@ -221,7 +233,7 @@ function variantCards(product) {
   return (product.variants || []).map((v) => ({
     cardId: `${product._id}:${v._id}`,
     productId: product._id, slug: product.slug, name: product.name,
-    description: product.description, brand: product.brand,
+    description: product.description, brand: v.brand || product.brand,
     categoryName: product.categoryName, subcategoryName: product.subcategoryName,
     featured: product.featured,
     image: v.image || (product.images && product.images[0]) || '',
@@ -235,7 +247,10 @@ app.get('/api/products', wrap(async (req, res) => {
   const filter = { hidden: { $ne: true } };
   if (category) filter.categoryName = new RegExp(`^${String(category).replace(/[-_]/g, ' ')}$`, 'i');
   if (subcategory) filter.subcategoryName = new RegExp(`^${String(subcategory).replace(/[-_]/g, ' ')}$`, 'i');
-  if (brand) filter.brand = new RegExp(`^${String(brand).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+  if (brand) {
+    const re = new RegExp(`^${String(brand).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    filter.$or = [{ brand: re }, { 'variants.brand': re }];
+  }
   if (featured === 'true') filter.featured = true;
 
   let products;
@@ -245,7 +260,7 @@ app.get('/api/products', wrap(async (req, res) => {
     try { textHits = await Product.find({ ...filter, $text: { $search: search } }).limit(300).lean(); } catch { textHits = []; }
     const pool = textHits.length >= 10 ? textHits : await Product.find(filter).sort({ featured: -1, createdAt: -1 }).limit(1000).lean();
     products = pool
-      .map((p) => ({ p, score: fuzzyScore(search, `${p.name} ${p.brand} ${p.categoryName} ${p.subcategoryName} ${p.searchText} ${(p.variants || []).map((v) => v.label + ' ' + (v.attributes || []).map((a) => a.value).join(' ')).join(' ')}`) }))
+      .map((p) => ({ p, score: fuzzyScore(search, `${p.name} ${p.brand} ${p.categoryName} ${p.subcategoryName} ${p.searchText} ${(p.variants || []).map((v) => `${v.label} ${v.brand || ''} ` + (v.attributes || []).map((a) => a.value).join(' ')).join(' ')}`) }))
       .filter((x) => x.score > 0).sort((a, b) => b.score - a.score).map((x) => x.p);
   } else {
     products = await Product.find(filter).sort({ featured: -1, createdAt: -1 }).limit(1000).lean();
@@ -317,7 +332,7 @@ app.post('/api/orders', optionalAuth, wrap(async (req, res) => {
     orderItems.push({
       productId: product._id, productName: product.name, slug: product.slug,
       variantId: String(variant._id), variantLabel: variant.label, attributes: variant.attributes || [],
-      brand: product.brand, image: variant.image || (product.images || [])[0] || '',
+      brand: variant.brand || product.brand, image: variant.image || (product.images || [])[0] || '',
       price: variant.price, mrp: variant.mrp ?? null, quantity
     });
   }
@@ -449,7 +464,7 @@ app.get('/api/admin/sales', ...admin, wrap(async (req, res) => {
 // ---- Admin: products ----
 function buildSearchText(p) {
   return [p.name, p.brand, p.categoryName, p.subcategoryName, p.description,
-    ...(p.variants || []).flatMap((v) => [v.label, ...(v.attributes || []).flatMap((a) => [a.key, a.value])])].join(' ');
+    ...(p.variants || []).flatMap((v) => [v.label, v.brand, ...(v.attributes || []).flatMap((a) => [a.key, a.value])])].join(' ');
 }
 async function uniqueSlug(base, excludeId) {
   let slug = slugify(base); let n = 2;
@@ -462,7 +477,7 @@ async function normalizeProduct(body, existing) {
   const variants = (body.variants || []).filter((v) => v && String(v.label || '').trim() !== '' && Number(v.price) >= 0)
     .map((v) => ({
       ...(v._id && mongoose.isValidObjectId(v._id) ? { _id: v._id } : {}),
-      label: String(v.label).trim(),
+      label: String(v.label).trim(), brand: String(v.brand || body.brand || '').trim(),
       attributes: (v.attributes || []).filter((a) => a && a.key && a.value).map((a) => ({ key: String(a.key).trim(), value: String(a.value).trim() })),
       price: Number(v.price), mrp: v.mrp === '' || v.mrp == null ? null : Number(v.mrp), image: v.image || ''
     }));
@@ -505,6 +520,75 @@ app.put('/api/admin/products/:id', ...admin, wrap(async (req, res) => {
   await existing.save();
   res.json({ product: existing });
 }));
+function normalizeVariant(body, fallbackBrand = '') {
+  const label = String(body.label || '').trim();
+  if (!label) throw bad('Variant name is required');
+  if (body.price === '' || body.price == null || Number(body.price) < 0 || Number.isNaN(Number(body.price))) throw bad('Variant price is required');
+  return {
+    label, brand: String(body.brand || fallbackBrand || '').trim(),
+    attributes: (body.attributes || []).filter((a) => a && a.key && a.value)
+      .map((a) => ({ key: String(a.key).trim(), value: String(a.value).trim() })),
+    price: Number(body.price), mrp: body.mrp === '' || body.mrp == null ? null : Number(body.mrp),
+    image: body.image || ''
+  };
+}
+// Attach one item as a new variant of an existing product (admin "Variant of" flow).
+app.post('/api/admin/products/:id/variants', ...admin, wrap(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (!product) return res.status(404).json({ error: 'Product not found' });
+  const variant = normalizeVariant(req.body || {}, product.brand);
+  product.variants.push(variant);
+  for (const img of (req.body.images || []).filter(Boolean)) {
+    if (!product.images.includes(img)) product.images.push(img);
+  }
+  if (variant.brand) await Brand.updateOne({ slug: slugify(variant.brand) }, { $setOnInsert: { name: variant.brand, slug: slugify(variant.brand) } }, { upsert: true });
+  product.searchText = buildSearchText(product.toObject());
+  await product.save();
+  res.status(201).json({ product, variant: product.variants[product.variants.length - 1] });
+}));
+// Edit one variant (single-item edit form); parent fields updated too, other variants untouched.
+app.put('/api/admin/products/:id/variants/:variantId', ...admin, wrap(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (!product) return res.status(404).json({ error: 'Product not found' });
+  const variant = product.variants.id(req.params.variantId);
+  if (!variant) return res.status(404).json({ error: 'Variant not found' });
+  const parent = req.body.parent || {};
+  if (parent.name !== undefined) {
+    const name = String(parent.name || '').trim();
+    if (!name) throw bad('Product name is required');
+    if (name !== product.name) { product.name = name; product.slug = await uniqueSlug(name, product._id); }
+  }
+  if (parent.description !== undefined) product.description = String(parent.description || '');
+  if (parent.category !== undefined || parent.subcategory !== undefined) {
+    const category = parent.category ? await Category.findById(parent.category).lean() : null;
+    const subcategory = parent.subcategory ? await Category.findById(parent.subcategory).lean() : null;
+    product.category = category ? category._id : null;
+    product.subcategory = subcategory ? subcategory._id : null;
+    product.categoryName = category ? category.name : product.categoryName;
+    product.subcategoryName = subcategory ? subcategory.name : '';
+  }
+  if (Array.isArray(parent.images)) product.images = parent.images.filter(Boolean);
+  if (parent.featured !== undefined) product.featured = !!parent.featured;
+  if (parent.hidden !== undefined) product.hidden = !!parent.hidden;
+  Object.assign(variant, normalizeVariant(req.body || {}, product.brand));
+  if (product.variants.length === 1) product.brand = variant.brand;
+  if (variant.brand) await Brand.updateOne({ slug: slugify(variant.brand) }, { $setOnInsert: { name: variant.brand, slug: slugify(variant.brand) } }, { upsert: true });
+  product.searchText = buildSearchText(product.toObject());
+  await product.save();
+  res.json({ product, variant });
+}));
+app.delete('/api/admin/products/:id/variants/:variantId', ...admin, wrap(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (!product) return res.status(404).json({ error: 'Product not found' });
+  if (product.variants.length <= 1) throw bad('A product must keep at least one variant. Delete the product instead.');
+  const variant = product.variants.id(req.params.variantId);
+  if (!variant) return res.status(404).json({ error: 'Variant not found' });
+  if (typeof product.variants.pull === 'function') product.variants.pull(variant._id);
+  else product.variants.splice(product.variants.indexOf(variant), 1);
+  product.searchText = buildSearchText(product.toObject());
+  await product.save();
+  res.json({ ok: true, product });
+}));
 app.delete('/api/admin/products/:id', ...admin, wrap(async (req, res) => {
   await Product.findByIdAndDelete(req.params.id);
   res.json({ ok: true });
@@ -543,7 +627,7 @@ app.post('/api/admin/products/bulk-import', ...admin, wrap(async (req, res) => {
     const attrs = String(r.variantAttributes || '').split(';').map((s) => s.trim()).filter(Boolean).map((pair) => {
       const [k, ...rest] = pair.split('='); return { key: (k || '').trim(), value: rest.join('=').trim() };
     }).filter((a) => a.key && a.value);
-    grouped.get(key).variants.push({ label: r.variantLabel || 'Standard', attributes: attrs, price: Number(r.price), mrp: r.mrp ? Number(r.mrp) : null });
+    grouped.get(key).variants.push({ label: r.variantLabel || 'Standard', brand: r.brand || '', attributes: attrs, price: Number(r.price), mrp: r.mrp ? Number(r.mrp) : null });
   }
   let created = 0; const errors = [];
   for (const item of grouped.values()) {

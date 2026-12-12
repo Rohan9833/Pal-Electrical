@@ -33,6 +33,7 @@ const brandSchema = new mongoose.Schema({
 
 const variantSchema = new mongoose.Schema({
   label: { type: String, required: true, trim: true },
+  brand: { type: String, default: '', trim: true }, // free text per variant, falls back to product brand
   // Dynamic admin-defined attributes, e.g. [{key:'Watt',value:'9W'},{key:'Brand',value:'Philips'}]
   attributes: [{ key: { type: String, trim: true }, value: { type: String, trim: true }, _id: false }],
   price: { type: Number, required: true, min: 0 },

@@ -124,7 +124,7 @@ export function ProductPage() {
   if (error) return <main className="container"><p className="alert alert-error">{error}</p></main>;
   if (!product) return <main className="container"><p className="muted center">Loading...</p></main>;
   const variant = product.variants.find((v) => v._id === variantId) || product.variants[0];
-  const card = { productId: product._id, slug: product.slug, name: product.name, brand: product.brand, image: variant.image || product.images[0] || '', variant };
+  const card = { productId: product._id, slug: product.slug, name: product.name, brand: variant.brand || product.brand, image: variant.image || product.images[0] || '', variant };
 
   return (
     <main className="container product-page">
@@ -137,7 +137,7 @@ export function ProductPage() {
           </div>
         </div>
         <div className="product-info">
-          {product.brand && <div className="card-brand notranslate" translate="no">{product.brand}</div>}
+          {(variant.brand || product.brand) && <div className="card-brand notranslate" translate="no">{variant.brand || product.brand}</div>}
           <h1>{product.name}</h1>
           <p className="variant-label notranslate" translate="no">{variant.label}</p>
           <Price price={variant.price} mrp={variant.mrp} big />
@@ -169,7 +169,7 @@ export function ProductPage() {
           <button key={v._id} className={`variant-card ${v._id === variant._id ? 'selected' : ''}`} onClick={() => setVariantId(v._id)}>
             <img src={v.image || product.images[0] || 'https://placehold.co/300x300/png?text=Variant'} alt={v.label} loading="lazy" />
             <span className="variant-card-label notranslate" translate="no">{v.label}</span>
-            <span className="variant-card-desc notranslate" translate="no">{(v.attributes || []).map((a) => `${a.key}: ${a.value}`).join(' · ')}</span>
+            <span className="variant-card-desc notranslate" translate="no">{[v.brand || product.brand, ...(v.attributes || []).map((a) => `${a.key}: ${a.value}`)].filter(Boolean).join(' · ')}</span>
             <Price price={v.price} mrp={v.mrp} />
           </button>
         ))}

@@ -307,3 +307,23 @@ font { background: transparent !important; box-shadow: none !important; }
   .pf-preview { max-width: none; }
   .pf-card { padding: 12px; }
 }
+
+/* Variant-of selector + per-variant rows */
+.pf-variantof { border-color: var(--yellow-dark); background: #fffdf2; }
+.pf-parent-search { width: 100%; margin-top: 10px; }
+.pf-parent-list { display: grid; gap: 6px; margin-top: 8px; max-height: 320px; overflow-y: auto; }
+.pf-parent-row { display: flex; align-items: center; gap: 10px; text-align: left; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 8px 10px; min-height: 56px; width: 100%; }
+.pf-parent-row:hover, .pf-parent-row:focus { border-color: var(--navy); }
+.pf-parent-row .grow { display: grid; min-width: 0; }
+.pf-parent-row small { color: var(--muted); }
+.pf-parent-add { flex: none; background: var(--yellow); color: var(--navy); font-weight: 900; font-size: 12px; padding: 5px 10px; border-radius: 999px; }
+.pf-parent-selected { display: flex; align-items: center; gap: 10px; margin: 0; }
+.pf-parent-selected span { display: grid; }
+.pf-parent-selected small { color: var(--muted); }
+.pf-product-block { border: 1px solid var(--border); border-radius: 14px; padding: 8px 10px; margin-bottom: 10px; background: #fff; }
+.pf-product-block .list-row { border: 0; padding: 4px 0; flex-wrap: wrap; }
+.pf-variant-rows { display: grid; gap: 4px; border-top: 1px dashed var(--border); padding-top: 6px; }
+.pf-variant-row { display: flex; align-items: center; gap: 10px; padding: 5px 2px; flex-wrap: wrap; }
+.pf-variant-row .grow { min-width: 0; }
+.pf-variant-row p { margin: 2px 0 0; font-size: 13px; }
+.pf-thumb-sm { width: 44px; height: 44px; }

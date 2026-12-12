@@ -6,7 +6,7 @@ import { LanguageLine, Stars } from './components';
 
 const TABS = [
   ['dashboard', 'Dashboard'], ['orders', 'Orders'], ['requests', 'Requests'],
-  ['products', 'Products'], ['categories', 'Categories'], ['brands', 'Brands'],
+  ['products', 'Products'], ['categories', 'Categories'],
   ['banners', 'Banners'], ['customers', 'Customers'], ['sales', 'Sales'], ['ratings', 'Ratings']
 ];
 
@@ -70,7 +70,6 @@ export default function AdminPage() {
       {section === 'requests' && <Orders priority="request" onAck={pollAlerts} />}
       {section === 'products' && <Products />}
       {section === 'categories' && <Categories />}
-      {section === 'brands' && <SimpleCrud title="Brands" path="brands" fields={[['name', 'Brand name']]} />}
       {section === 'banners' && <Banners />}
       {section === 'customers' && <Customers />}
       {section === 'sales' && <Sales />}
@@ -166,71 +165,128 @@ function Orders({ priority, onAck }) {
   );
 }
 
-const emptyVariant = () => ({ label: '', price: '', mrp: '', image: '', attributes: [{ key: '', value: '' }] });
-const emptyProduct = () => ({ name: '', description: '', category: '', subcategory: '', brand: '', images: [''], featured: false, hidden: false, variants: [emptyVariant()] });
+const emptyItem = () => ({
+  variantOf: '', name: '', description: '', category: '', subcategory: '', brand: '',
+  images: [], featured: false, hidden: false,
+  variantLabel: '', price: '', mrp: '', attributes: []
+});
 
 function Products() {
   const { showToast } = useStore();
   const [products, setProducts] = useState([]); const [search, setSearch] = useState('');
-  const [form, setForm] = useState(emptyProduct()); const [editingId, setEditingId] = useState(null);
-  const [categories, setCategories] = useState([]); const [brands, setBrands] = useState([]);
+  const [allProducts, setAllProducts] = useState([]);
+  const [form, setForm] = useState(emptyItem());
+  const [editing, setEditing] = useState(null); // { productId, variantId } when editing one existing item/variant
+  const [categories, setCategories] = useState([]);
   const [bulkPercent, setBulkPercent] = useState(''); const [bulkCategory, setBulkCategory] = useState('');
   const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
   const [photoUrl, setPhotoUrl] = useState(''); const [showPreview, setShowPreview] = useState(true);
+  const [parentQuery, setParentQuery] = useState(''); const [parentOpen, setParentOpen] = useState(false);
 
   const load = useCallback(() => {
     api(`/api/admin/products?limit=100${search ? `&search=${encodeURIComponent(search)}` : ''}`)
       .then((d) => setProducts(d.products)).catch((e) => setError(e.message));
+    api('/api/admin/products?limit=100').then((d) => setAllProducts(d.products)).catch(() => {});
   }, [search]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    api('/api/categories').then((d) => setCategories(d.categories)).catch(() => {});
-    api('/api/brands').then((d) => setBrands(d.brands)).catch(() => {});
-  }, []);
+  useEffect(() => { api('/api/categories').then((d) => setCategories(d.categories)).catch(() => {}); }, []);
 
   const subcategories = categories.find((c) => c._id === form.category)?.subcategories || [];
+  const parent = allProducts.find((x) => x._id === form.variantOf) || null;
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const setVariant = (i, k, v) => setForm((f) => ({ ...f, variants: f.variants.map((x, idx) => (idx === i ? { ...x, [k]: v } : x)) }));
-  const setAttr = (vi, ai, k, v) => setForm((f) => ({
-    ...f, variants: f.variants.map((x, idx) => idx === vi
-      ? { ...x, attributes: x.attributes.map((a, j) => (j === ai ? { ...a, [k]: v } : a)) } : x)
-  }));
-
+  const setAttr = (ai, k, v) => setForm((f) => ({ ...f, attributes: f.attributes.map((a, j) => (j === ai ? { ...a, [k]: v } : a)) }));
   const scrollToId = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const resetForm = () => { setForm(emptyItem()); setEditing(null); setParentQuery(''); setParentOpen(false); setError(''); };
+
+  function selectParent(p) {
+    setParentOpen(false); setParentQuery('');
+    if (!p) { set('variantOf', ''); return; }
+    setForm((f) => ({
+      ...f, variantOf: p._id,
+      name: p.name, description: f.description || p.description || '',
+      category: p.category || f.category, subcategory: p.subcategory || '',
+      brand: f.brand || p.brand || '', featured: !!p.featured, hidden: !!p.hidden
+    }));
+    showToast(`This will be added as a variant of ${p.name}`);
+  }
+  const parentMatches = allProducts
+    .filter((p) => !editing || p._id !== editing.productId)
+    .filter((p) => {
+      const q = parentQuery.trim().toLowerCase();
+      return !q || `${p.name} ${p.brand || ''} ${p.categoryName || ''}`.toLowerCase().includes(q);
+    }).slice(0, 8);
+
+  const cleanAttrs = () => form.attributes.filter((a) => a.key.trim() && a.value.trim())
+    .map((a) => ({ key: a.key.trim(), value: a.value.trim() }));
+  const autoLabel = () => {
+    const bits = cleanAttrs().filter((a) => a.key.toLowerCase() !== 'brand').map((a) => a.value);
+    if (form.brand.trim() && !bits.join(' ').toLowerCase().includes(form.brand.trim().toLowerCase())) bits.push(form.brand.trim());
+    return bits.join(' ') || form.name.trim();
+  };
+
   async function save(e) {
     e.preventDefault(); setError('');
-    if (!form.category) { setError('Step 1: please select a category.'); scrollToId('pf-category'); return; }
-    if (!form.name.trim()) { setError('Step 3: please enter the product name.'); scrollToId('pf-details'); return; }
-    const badVariant = form.variants.findIndex((v) => !v.label.trim() || v.price === '' || Number(v.price) < 0);
-    if (badVariant >= 0) { setError(`Variant ${badVariant + 1}: label and price are required.`); scrollToId('pf-variants'); return; }
-    const body = { ...form, images: form.images.filter(Boolean) };
+    if (!form.category) { setError('Please select a category.'); scrollToId('pf-category'); return; }
+    if (!form.name.trim()) { setError('Please enter the product name.'); scrollToId('pf-details'); return; }
+    if (form.price === '' || Number(form.price) < 0) { setError('Please enter the price.'); scrollToId('pf-price'); return; }
+    const label = form.variantLabel.trim() || autoLabel();
+    const item = {
+      label, brand: form.brand.trim(), price: Number(form.price),
+      mrp: form.mrp === '' ? null : Number(form.mrp),
+      image: form.images[0] || '', attributes: cleanAttrs()
+    };
     setSaving(true);
     try {
-      if (editingId) await api(`/api/admin/products/${editingId}`, { method: 'PUT', body });
-      else await api('/api/admin/products', { method: 'POST', body });
-      showToast(editingId ? 'Product updated' : 'Product added');
-      setForm(emptyProduct()); setEditingId(null); load();
+      if (editing) {
+        await api(`/api/admin/products/${editing.productId}/variants/${editing.variantId}`, {
+          method: 'PUT',
+          body: { ...item, images: form.images, parent: {
+            name: form.name.trim(), description: form.description, category: form.category,
+            subcategory: form.subcategory, images: form.images, featured: form.featured, hidden: form.hidden
+          } }
+        });
+        showToast('Item updated');
+      } else if (form.variantOf) {
+        await api(`/api/admin/products/${form.variantOf}/variants`, { method: 'POST', body: { ...item, images: form.images } });
+        showToast(`Added as variant of ${parent ? parent.name : 'product'}`);
+      } else {
+        await api('/api/admin/products', { method: 'POST', body: {
+          name: form.name.trim(), description: form.description, category: form.category,
+          subcategory: form.subcategory, brand: form.brand.trim(), images: form.images,
+          featured: form.featured, hidden: form.hidden, variants: [item]
+        } });
+        showToast('Product added');
+      }
+      resetForm(); load();
     } catch (err) { setError(err.message); }
     finally { setSaving(false); }
   }
-  const copyVariant = (v) => ({ label: v.label, price: v.price, mrp: v.mrp, image: v.image, attributes: v.attributes.map((a) => ({ ...a })) });
-  const addVariantCopy = () => setForm((f) => ({ ...f, variants: [...f.variants, copyVariant(f.variants[f.variants.length - 1] || emptyVariant())] }));
-  const duplicateVariant = (vi) => setForm((f) => ({ ...f, variants: [...f.variants.slice(0, vi + 1), copyVariant(f.variants[vi]), ...f.variants.slice(vi + 1)] }));
-  function edit(p) {
-    setEditingId(p._id);
+
+  function editVariant(p, v) {
+    setEditing({ productId: p._id, variantId: v._id });
+    setParentOpen(false);
     setForm({
-      name: p.name, description: p.description || '', category: p.category || '', subcategory: p.subcategory || '',
-      brand: p.brand || '', images: p.images?.length ? p.images : [''], featured: !!p.featured, hidden: !!p.hidden,
-      variants: (p.variants || []).map((v) => ({ _id: v._id, label: v.label, price: v.price, mrp: v.mrp ?? '', image: v.image || '', attributes: v.attributes?.length ? v.attributes : [{ key: '', value: '' }] }))
+      variantOf: p._id, name: p.name, description: p.description || '',
+      category: p.category || '', subcategory: p.subcategory || '',
+      brand: v.brand || p.brand || '',
+      images: [...new Set([v.image, ...(p.images || [])].filter(Boolean))],
+      featured: !!p.featured, hidden: !!p.hidden,
+      variantLabel: v.label || '', price: v.price, mrp: v.mrp ?? '',
+      attributes: (v.attributes || []).filter((a) => a.key.toLowerCase() !== 'brand')
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  async function handleUpload(file, target) {
+  function addVariantOf(p) {
+    resetForm();
+    setForm((f) => ({ ...f, variantOf: p._id, name: p.name, description: p.description || '',
+      category: p.category || '', subcategory: p.subcategory || '', brand: p.brand || '',
+      featured: !!p.featured, hidden: !!p.hidden }));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  async function handleUpload(file) {
     try {
-      const compressed = await compressSquareImage(file);
-      const url = await uploadImage(compressed);
-      if (target === 'product') setForm((f) => ({ ...f, images: [...f.images.filter(Boolean), url] }));
-      else setVariant(target, 'image', url);
+      const url = await uploadImage(await compressSquareImage(file));
+      setForm((f) => ({ ...f, images: [...f.images, url] }));
       showToast('Image uploaded');
     } catch (err) { alert(err.message); }
   }
@@ -241,13 +297,12 @@ function Products() {
     } catch (err) { alert(err.message); }
   }
   function downloadTemplate() {
-    const csv = 'name,description,category,subcategory,brand,images,featured,variantLabel,variantAttributes,price,mrp\nLED Bulb,Energy saving LED bulb,Electricals,Lighting,Philips,https://placehold.co/600x600/png?text=LED+Bulb,yes,9W,Watt=9W;Brand=Philips,99,149\n';
+    const csv = 'name,description,category,subcategory,brand,images,featured,variantLabel,variantAttributes,price,mrp\nLED Bulb,Energy saving LED bulb,Electricals,Lighting,Philips,https://placehold.co/600x600/png?text=LED+Bulb,yes,9W Philips,Watt=9W,99,149\n';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'products-template.csv'; a.click();
   }
   async function importCsv(file) {
-    const text = await file.text();
-    const rows = parseCsv(text);
+    const rows = parseCsv(await file.text());
     try {
       const d = await api('/api/admin/products/bulk-import', { method: 'POST', body: { rows } });
       alert(`Imported ${d.created} products.${d.errors?.length ? '\nErrors:\n' + d.errors.join('\n') : ''}`);
@@ -256,21 +311,23 @@ function Products() {
   }
 
   const photos = form.images.filter(Boolean);
-  const catName = categories.find((c) => c._id === form.category)?.name || '';
+  const catName = categories.find((c) => c._id === form.category)?.name || (parent && parent.categoryName) || '';
   const subName = subcategories.find((c) => c._id === form.subcategory)?.name || '';
-  const firstVariant = form.variants[0] || emptyVariant();
-  const previewImg = firstVariant.image || photos[0] || '';
-  const discount = (v) => (Number(v.mrp) > Number(v.price) && Number(v.price) > 0 ? Math.round((1 - Number(v.price) / Number(v.mrp)) * 100) : 0);
+  const previewImg = photos[0] || (parent && ((parent.images || [])[0] || '')) || '';
+  const discount = Number(form.mrp) > Number(form.price) && Number(form.price) > 0
+    ? Math.round((1 - Number(form.price) / Number(form.mrp)) * 100) : 0;
+  const previewLabel = form.variantLabel.trim() || autoLabel();
   const steps = [
     { n: 1, label: 'Category', done: !!form.category, sub: catName, target: 'pf-category' },
-    { n: 2, label: 'Brand', done: !!form.brand.trim(), sub: form.brand, target: 'pf-brand' },
-    { n: 3, label: 'Product Info', done: !!form.name.trim() && form.variants.every((v) => v.label.trim() && v.price !== ''), sub: form.name, target: 'pf-details' }
+    { n: 2, label: 'Details', done: !!form.name.trim(), sub: form.name, target: 'pf-details' },
+    { n: 3, label: 'Photos & Price', done: form.price !== '', sub: form.price !== '' ? inr(Number(form.price)) : '', target: 'pf-photos' }
   ];
-  const ATTR_SUGGESTIONS = ['Watt', 'Size', 'Material', 'Brand', 'Colour', 'Length', 'Rating', 'Pack Of'];
+  const ATTR_SUGGESTIONS = ['Watt', 'Size', 'Material', 'Colour', 'Length', 'Rating', 'Pack Of'];
+  const title = editing ? 'Edit Item' : form.variantOf ? 'Add Variant' : 'Add Product';
 
   return (
     <section className="pf-wrap">
-      <h2 className="section-title">{editingId ? 'Edit Product' : 'Add Product'}</h2>
+      <h2 className="section-title">{title}</h2>
       {error && <p className="alert alert-error">{error}</p>}
 
       <div className="pf-steps" role="navigation" aria-label="Add product steps">
@@ -287,6 +344,43 @@ function Products() {
 
       <form onSubmit={save} noValidate className="pf-layout">
         <div className="pf-main">
+          <section className="pf-card pf-variantof" id="pf-variantof">
+            <header className="pf-card-head"><h3>Variant of</h3>{form.variantOf && <span className="pf-done">✓</span>}</header>
+            {editing ? (
+              <p className="pf-parent-selected">
+                <img className="thumb" src={previewImg || 'https://placehold.co/100x100/png?text=Item'} alt="" />
+                <span><strong>{parent ? parent.name : form.name}</strong><small>Editing this item — changes apply to this variant{parent && parent.variants.length > 1 ? ' (name/category apply to all its variants)' : ''}.</small></span>
+              </p>
+            ) : (
+              <>
+                <div className="pf-chips">
+                  <button type="button" className={`pf-chip ${!form.variantOf ? 'on' : ''}`} onClick={() => selectParent(null)}>None — new product</button>
+                  {parent && <button type="button" className="pf-chip on" onClick={() => setParentOpen((x) => !x)}>{parent.name} ✓</button>}
+                </div>
+                <input className="pf-input pf-parent-search" value={parentQuery}
+                  onChange={(e) => { setParentQuery(e.target.value); setParentOpen(true); }}
+                  onFocus={() => setParentOpen(true)}
+                  placeholder="Or search existing product — this item is a variant of…" />
+                {parentOpen && (
+                  <div className="pf-parent-list">
+                    {parentMatches.map((p) => (
+                      <button type="button" key={p._id} className="pf-parent-row" onClick={() => selectParent(p)}>
+                        <img className="thumb" src={(p.variants?.[0]?.image) || (p.images || [])[0] || 'https://placehold.co/100x100/png?text=Item'} alt="" />
+                        <span className="grow"><strong>{p.name}</strong>
+                          <small>{p.categoryName}{p.subcategoryName ? ` / ${p.subcategoryName}` : ''} · {p.variants.length} variant(s)</small></span>
+                        <span className="pf-parent-add">Attach</span>
+                      </button>
+                    ))}
+                    {parentMatches.length === 0 && <p className="muted pf-hint">No product matches. It will be added as a new product.</p>}
+                  </div>
+                )}
+                <p className="muted pf-hint">{form.variantOf
+                  ? `This item will attach to ${parent ? parent.name : 'the selected product'} as a new variant — own brand, price and photo.`
+                  : 'Leave as None for a brand-new product. Pick an existing product only if this is another size / watt / brand of it.'}</p>
+              </>
+            )}
+          </section>
+
           <section className="pf-card" id="pf-category">
             <header className="pf-card-head"><h3>1. Category{subName ? ` — ${subName}` : catName ? ` — ${catName}` : ''}</h3>{form.category && <span className="pf-done">✓</span>}</header>
             <div className="pf-chips">
@@ -308,22 +402,14 @@ function Products() {
                 </div>
               </>
             )}
-            <div id="pf-brand">
-              <p className="pf-label">2. Brand</p>
-              <div className="pf-chips">
-                {brands.map((b) => (
-                  <button type="button" key={b._id} className={`pf-chip pf-chip-sm notranslate ${form.brand === b.name ? 'on' : ''}`} translate="no"
-                    onClick={() => set('brand', form.brand === b.name ? '' : b.name)}>{b.name}</button>
-                ))}
-              </div>
-              <input className="pf-input" value={form.brand} onChange={(e) => set('brand', e.target.value)} placeholder="Or type a new brand name…" />
-            </div>
           </section>
 
           <section className="pf-card" id="pf-details">
-            <header className="pf-card-head"><h3>3. Product Details</h3>{form.name.trim() && <span className="pf-done">✓</span>}</header>
+            <header className="pf-card-head"><h3>2. Product Details</h3>{form.name.trim() && <span className="pf-done">✓</span>}</header>
             <label className="pf-field">Product Name *
               <input className="pf-input" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. LED Bulb" /></label>
+            <label className="pf-field">Brand
+              <input className="pf-input notranslate" translate="no" value={form.brand} onChange={(e) => set('brand', e.target.value)} placeholder="Enter brand name (e.g. Philips)" /></label>
             <label className="pf-field">Description
               <textarea className="pf-input" value={form.description} onChange={(e) => set('description', e.target.value)} rows="3" placeholder="e.g. Energy saving LED bulb, bright white light, 1 year warranty." /></label>
             <div className="pf-toggles">
@@ -333,7 +419,7 @@ function Products() {
           </section>
 
           <section className="pf-card" id="pf-photos">
-            <header className="pf-card-head"><h3>Product Photos ({photos.length})</h3>{photos.length > 0 && <span className="pf-done">✓</span>}</header>
+            <header className="pf-card-head"><h3>3. Product Photos ({photos.length})</h3>{photos.length > 0 && <span className="pf-done">✓</span>}</header>
             <div className="pf-photos">
               {photos.map((url, i) => (
                 <div key={`${url}-${i}`} className="pf-photo">
@@ -346,10 +432,10 @@ function Products() {
               ))}
               <label className="pf-photo-add">
                 <span className="pf-plus">+</span><span>Upload Photo</span>
-                <input type="file" accept="image/*" hidden onChange={(e) => { if (e.target.files[0]) handleUpload(e.target.files[0], 'product'); e.target.value = ''; }} />
+                <input type="file" accept="image/*" hidden onChange={(e) => { if (e.target.files[0]) handleUpload(e.target.files[0]); e.target.value = ''; }} />
               </label>
             </div>
-            <p className="muted pf-hint">First photo is the main photo. Photos auto square-crop + compress.</p>
+            <p className="muted pf-hint">First photo is the main photo{form.variantOf && !editing ? ' for this variant (parent photo used if none)' : ''}. Photos auto square-crop + compress.</p>
             <details className="pf-url">
               <summary>Paste photo URL instead</summary>
               <div className="pf-url-row">
@@ -359,62 +445,36 @@ function Products() {
             </details>
           </section>
 
-          <section className="pf-card" id="pf-variants">
-            <header className="pf-card-head"><h3>Variants &amp; Price ({form.variants.length})</h3>
-              <span className="muted pf-hint">Each variant = own price, own card</span></header>
-            {form.variants.map((v, vi) => (
-              <div key={vi} className="pf-variant">
-                <div className="pf-variant-head">
-                  <strong>Variant {vi + 1}{v.label ? ` — ${v.label}` : ''}</strong>
-                  <span className="pf-variant-actions">
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => duplicateVariant(vi)}>Duplicate</button>
-                    {form.variants.length > 1 && <button type="button" className="btn btn-ghost btn-sm pf-remove" onClick={() => set('variants', form.variants.filter((_, j) => j !== vi))}>Remove</button>}
-                  </span>
+          <section className="pf-card" id="pf-price">
+            <header className="pf-card-head"><h3>Price &amp; Details</h3>{form.price !== '' && <span className="pf-done">✓</span>}</header>
+            <label className="pf-field">Variant Name <small>(optional — auto-made from details + brand)</small>
+              <input className="pf-input" value={form.variantLabel} onChange={(e) => set('variantLabel', e.target.value)} placeholder="e.g. 12W Philips" /></label>
+            <div className="pf-price-row">
+              <label className="pf-field">Price ₹ *
+                <input className="pf-input" type="number" inputMode="decimal" min="0" value={form.price} onChange={(e) => set('price', e.target.value)} placeholder="129" /></label>
+              <label className="pf-field">MRP ₹ <small>(optional)</small>
+                <input className="pf-input" type="number" inputMode="decimal" min="0" value={form.mrp} onChange={(e) => set('mrp', e.target.value)} placeholder="199" /></label>
+              {discount > 0 && <span className="pf-off">{discount}% OFF</span>}
+            </div>
+            <p className="pf-label">Details (size, watt, material…)</p>
+            <div className="pf-attrs">
+              {form.attributes.map((a, ai) => (
+                <div key={ai} className="pf-attr">
+                  <input className="pf-input pf-attr-key" placeholder="Field" value={a.key} onChange={(e) => setAttr(ai, 'key', e.target.value)} />
+                  <span className="pf-attr-colon">:</span>
+                  <input className="pf-input" placeholder="Value" value={a.value} onChange={(e) => setAttr(ai, 'value', e.target.value)} />
+                  <button type="button" className="pf-attr-x" aria-label="Remove field" onClick={() => set('attributes', form.attributes.filter((_, j) => j !== ai))}>×</button>
                 </div>
-                <div className="pf-variant-grid">
-                  <label className="pf-variant-photo" title="Tap to upload variant photo">
-                    {v.image ? <img src={v.image} alt={v.label || `Variant ${vi + 1}`} /> : <span className="pf-plus">+</span>}
-                    <span className="pf-variant-photo-label">{v.image ? 'Change' : 'Photo'}</span>
-                    <input type="file" accept="image/*" hidden onChange={(e) => { if (e.target.files[0]) handleUpload(e.target.files[0], vi); e.target.value = ''; }} />
-                  </label>
-                  <div className="pf-variant-fields">
-                    <label className="pf-field">Variant Name *
-                      <input className="pf-input" value={v.label} onChange={(e) => setVariant(vi, 'label', e.target.value)} placeholder="e.g. 9W Philips" /></label>
-                    <div className="pf-price-row">
-                      <label className="pf-field">Price ₹ *
-                        <input className="pf-input" type="number" inputMode="decimal" min="0" value={v.price} onChange={(e) => setVariant(vi, 'price', e.target.value)} placeholder="99" /></label>
-                      <label className="pf-field">MRP ₹ <small>(optional)</small>
-                        <input className="pf-input" type="number" inputMode="decimal" min="0" value={v.mrp} onChange={(e) => setVariant(vi, 'mrp', e.target.value)} placeholder="149" /></label>
-                      {discount(v) > 0 && <span className="pf-off">{discount(v)}% OFF</span>}
-                    </div>
-                  </div>
-                </div>
-                <p className="pf-label">Details for this variant</p>
-                <div className="pf-attrs">
-                  {v.attributes.map((a, ai) => (
-                    <div key={ai} className="pf-attr">
-                      <input className="pf-input pf-attr-key" placeholder="Field" value={a.key} onChange={(e) => setAttr(vi, ai, 'key', e.target.value)} />
-                      <span className="pf-attr-colon">:</span>
-                      <input className="pf-input" placeholder="Value" value={a.value} onChange={(e) => setAttr(vi, ai, 'value', e.target.value)} />
-                      <button type="button" className="pf-attr-x" aria-label="Remove field" onClick={() => setVariant(vi, 'attributes', v.attributes.filter((_, j) => j !== ai))}>×</button>
-                    </div>
-                  ))}
-                </div>
-                <div className="pf-chips pf-suggest">
-                  {ATTR_SUGGESTIONS.filter((k) => !v.attributes.some((a) => a.key.toLowerCase() === k.toLowerCase())).map((k) => (
-                    <button type="button" key={k} className="pf-chip pf-chip-sm pf-chip-dashed"
-                      onClick={() => setVariant(vi, 'attributes', [...v.attributes.filter((a) => a.key || a.value), { key: k, value: '' }])}>+ {k}</button>
-                  ))}
-                  <button type="button" className="pf-chip pf-chip-sm pf-chip-dashed"
-                    onClick={() => setVariant(vi, 'attributes', [...v.attributes, { key: '', value: '' }])}>+ Custom field</button>
-                </div>
-                <details className="pf-url">
-                  <summary>Paste variant photo URL instead</summary>
-                  <input className="pf-input" value={v.image} onChange={(e) => setVariant(vi, 'image', e.target.value)} placeholder="https://… (optional)" />
-                </details>
-              </div>
-            ))}
-            <button type="button" className="btn btn-outline pf-add-variant" onClick={addVariantCopy}>+ Add Variant (copies last one)</button>
+              ))}
+            </div>
+            <div className="pf-chips pf-suggest">
+              {ATTR_SUGGESTIONS.filter((k) => !form.attributes.some((a) => a.key.toLowerCase() === k.toLowerCase())).map((k) => (
+                <button type="button" key={k} className="pf-chip pf-chip-sm pf-chip-dashed"
+                  onClick={() => set('attributes', [...form.attributes.filter((a) => a.key || a.value), { key: k, value: '' }])}>+ {k}</button>
+              ))}
+              <button type="button" className="pf-chip pf-chip-sm pf-chip-dashed"
+                onClick={() => set('attributes', [...form.attributes, { key: '', value: '' }])}>+ Custom field</button>
+            </div>
           </section>
         </div>
 
@@ -431,14 +491,14 @@ function Products() {
               <div className="card-body">
                 {form.brand && <span className="card-brand notranslate" translate="no">{form.brand}</span>}
                 <span className="card-name">{form.name || 'Product name'}</span>
-                <span className="card-variant">{firstVariant.label || 'Variant name'}{catName ? ` · ${catName}` : ''}</span>
+                <span className="card-variant">{previewLabel || 'Variant name'}{catName ? ` · ${catName}` : ''}</span>
                 <span className="price notranslate" translate="no">
-                  <strong>{firstVariant.price !== '' ? inr(Number(firstVariant.price)) : '₹ —'}</strong>
-                  {discount(firstVariant) > 0 && <><s>{inr(Number(firstVariant.mrp))}</s><em>{discount(firstVariant)}% off</em></>}
+                  <strong>{form.price !== '' ? inr(Number(form.price)) : '₹ —'}</strong>
+                  {discount > 0 && <><s>{inr(Number(form.mrp))}</s><em>{discount}% off</em></>}
                 </span>
-                {firstVariant.attributes.filter((a) => a.key && a.value).length > 0 && (
+                {cleanAttrs().length > 0 && (
                   <span className="pf-preview-attrs notranslate" translate="no">
-                    {firstVariant.attributes.filter((a) => a.key && a.value).map((a) => `${a.key}: ${a.value}`).join(' · ')}
+                    {cleanAttrs().map((a) => `${a.key}: ${a.value}`).join(' · ')}
                   </span>
                 )}
                 {form.hidden && <span className="tag">Hidden from website</span>}
@@ -448,9 +508,9 @@ function Products() {
         </aside>
 
         <div className="pf-actionbar">
-          {editingId && <button type="button" className="btn btn-ghost" onClick={() => { setForm(emptyProduct()); setEditingId(null); setError(''); }}>Cancel Edit</button>}
+          {(editing || form.variantOf) && <button type="button" className="btn btn-ghost" onClick={resetForm}>Cancel</button>}
           <button type="submit" className="btn btn-primary pf-save" disabled={saving}>
-            {saving ? 'Saving…' : editingId ? 'Save Changes' : 'Add Product'}
+            {saving ? 'Saving…' : editing ? 'Save Changes' : form.variantOf ? `Add as Variant of ${parent ? parent.name : 'Product'}` : 'Add Product'}
           </button>
         </div>
       </form>
@@ -475,19 +535,43 @@ function Products() {
       <h2 className="section-title">All Products</h2>
       <div className="toolbar"><input placeholder="Search products in admin..." value={search} onChange={(e) => setSearch(e.target.value)} /></div>
       {products.map((p) => (
-        <div key={p._id} className="list-row">
-          <img className="thumb" src={(p.images || [])[0] || 'https://placehold.co/100x100/png?text=Item'} alt={p.name} />
-          <div className="grow">
-            <strong>{p.name}</strong> {p.hidden && <span className="tag">Hidden</span>} {p.featured && <span className="tag">Featured</span>}
-            <p className="muted">{p.categoryName} / {p.subcategoryName} · {p.brand} · {p.variants.length} variant(s) · from <span className="notranslate" translate="no">{inr(Math.min(...p.variants.map((v) => v.price)))}</span></p>
+        <div key={p._id} className="pf-product-block">
+          <div className="list-row">
+            <img className="thumb" src={(p.variants?.[0]?.image) || (p.images || [])[0] || 'https://placehold.co/100x100/png?text=Item'} alt={p.name} />
+            <div className="grow">
+              <strong>{p.name}</strong> {p.hidden && <span className="tag">Hidden</span>} {p.featured && <span className="tag">Featured</span>}
+              <p className="muted">{p.categoryName}{p.subcategoryName ? ` / ${p.subcategoryName}` : ''} · {p.variants.length} variant(s)</p>
+            </div>
+            <button className="btn btn-primary btn-sm" onClick={() => addVariantOf(p)}>+ Add Variant</button>
+            <button className="btn btn-outline btn-sm" onClick={async () => { await api(`/api/admin/products/${p._id}/duplicate`, { method: 'POST' }); showToast('Product duplicated'); load(); }}>Duplicate</button>
+            <button className="btn btn-outline btn-sm" onClick={async () => {
+              await api(`/api/admin/products/${p._id}`, { method: 'PUT', body: { ...p, hidden: !p.hidden } }); load();
+            }}>{p.hidden ? 'Show' : 'Hide'}</button>
+            <button className="btn btn-danger btn-sm" onClick={async () => { if (window.confirm(`Delete ${p.name} and all its variants?`)) { await api(`/api/admin/products/${p._id}`, { method: 'DELETE' }); load(); } }}>Delete</button>
           </div>
-          <button className="btn btn-outline btn-sm" onClick={() => edit(p)}>Edit</button>
-          <button className="btn btn-outline btn-sm" onClick={async () => { await api(`/api/admin/products/${p._id}/duplicate`, { method: 'POST' }); showToast('Product duplicated'); load(); }}>Duplicate</button>
-          <button className="btn btn-outline btn-sm" onClick={async () => {
-            const body = { ...p, category: p.category, subcategory: p.subcategory, hidden: !p.hidden };
-            await api(`/api/admin/products/${p._id}`, { method: 'PUT', body }); load();
-          }}>{p.hidden ? 'Show' : 'Hide'}</button>
-          <button className="btn btn-danger btn-sm" onClick={async () => { if (window.confirm(`Delete ${p.name}?`)) { await api(`/api/admin/products/${p._id}`, { method: 'DELETE' }); load(); } }}>Delete</button>
+          <div className="pf-variant-rows">
+            {p.variants.map((v) => (
+              <div key={v._id} className="pf-variant-row">
+                <img className="thumb pf-thumb-sm" src={v.image || (p.images || [])[0] || 'https://placehold.co/100x100/png?text=Item'} alt={v.label} />
+                <div className="grow">
+                  <strong className="notranslate" translate="no">{v.label}</strong>
+                  <p className="muted">
+                    {(v.brand || p.brand) && <span className="notranslate" translate="no">{v.brand || p.brand} · </span>}
+                    <span className="notranslate" translate="no">{inr(v.price)}{v.mrp ? ` (MRP ${inr(v.mrp)})` : ''}</span>
+                    {(v.attributes || []).length > 0 && <span className="notranslate" translate="no"> · {v.attributes.map((a) => `${a.key}: ${a.value}`).join(' · ')}</span>}
+                  </p>
+                </div>
+                <button className="btn btn-outline btn-sm" onClick={() => editVariant(p, v)}>Edit</button>
+                {p.variants.length > 1 && (
+                  <button className="btn btn-ghost btn-sm pf-remove" onClick={async () => {
+                    if (window.confirm(`Remove variant ${v.label} from ${p.name}?`)) {
+                      await api(`/api/admin/products/${p._id}/variants/${v._id}`, { method: 'DELETE' }); load();
+                    }
+                  }}>Remove</button>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       ))}
     </section>
