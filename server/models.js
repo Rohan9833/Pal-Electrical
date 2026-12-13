@@ -138,8 +138,19 @@ const billSchema = new mongoose.Schema({
   orderCode: { type: String, default: '', trim: true }
 }, { timestamps: true });
 
+// Uploaded photos stored in MongoDB itself (Vercel filesystem is read-only,
+// and no third-party image host is connected). Client compresses before
+// upload, so each image is typically 50-150 KB.
+const imageSchema = new mongoose.Schema({
+  data: { type: Buffer, required: true },
+  contentType: { type: String, default: 'image/jpeg' },
+  filename: { type: String, default: '' },
+  size: { type: Number, default: 0 }
+}, { timestamps: true });
+
 module.exports = {
   slugify,
+  Image: mongoose.model('Image', imageSchema),
   User: mongoose.model('User', userSchema),
   Category: mongoose.model('Category', categorySchema),
   Brand: mongoose.model('Brand', brandSchema),

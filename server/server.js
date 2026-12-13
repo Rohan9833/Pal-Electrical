@@ -5,10 +5,8 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
-const fs = require('fs');
-const path = require('path');
 const rateLimit = require('express-rate-limit');
-const { slugify, User, Category, Brand, Product, Banner, Order, Rating, Bill } = require('./models');
+const { slugify, User, Category, Brand, Product, Banner, Order, Rating, Bill, Image } = require('./models');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -20,7 +18,7 @@ const SHOP = { lat: 19.133737524764538, lng: 72.86980060174882 };
 app.use(cors({ origin: process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',') : true, credentials: true }));
 app.use(express.json({ limit: '8mb' }));
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 1200, standardHeaders: true, legacyHeaders: false }));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
 
 // ---- Retryable DB connection (hotel-project lesson: never crash-loop) ----
 // Idempotent: concurrent callers share one in-flight connect, and only one
@@ -845,25 +843,66 @@ app.delete('/api/admin/ratings/:id', ...admin, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---- Admin: image upload (Cloudinary if configured, else local uploads/) ----
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
-app.post('/api/admin/upload', ...admin, upload.single('image'), wrap(async (req, res) => {
+// ---- Admin: image upload ----
+// Cloudinary if configured; otherwise the photo is stored in MongoDB itself
+// and served from /api/images/:id. (Writing to a local uploads/ folder fails
+// on Vercel — its filesystem is read-only: EROFS.)
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // client compresses first (~50-150 KB)
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES } });
+const uploadSingle = (req, res, next) => upload.single('image')(req, res, (err) => {
+  if (err) {
+    const msg = err.code === 'LIMIT_FILE_SIZE'
+      ? 'Image is too large (max 2 MB). Please use a smaller photo.'
+      : 'Could not read the uploaded file. Please try again.';
+    return res.status(400).json({ error: msg });
+  }
+  next();
+});
+app.post('/api/admin/upload', ...admin, uploadSingle, wrap(async (req, res) => {
   if (!req.file) throw bad('No image file received');
   const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = process.env;
   if (CLOUDINARY_CLOUD_NAME && CLOUDINARY_API_KEY && CLOUDINARY_API_SECRET) {
-    const cloudinary = require('cloudinary').v2;
-    cloudinary.config({ cloud_name: CLOUDINARY_CLOUD_NAME, api_key: CLOUDINARY_API_KEY, api_secret: CLOUDINARY_API_SECRET });
-    const result = await new Promise((resolve, reject) => {
-      cloudinary.uploader.upload_stream({ folder: 'pal-electrical' }, (err, r) => (err ? reject(err) : resolve(r))).end(req.file.buffer);
-    });
-    return res.json({ url: result.secure_url });
+    try {
+      const cloudinary = require('cloudinary').v2;
+      cloudinary.config({ cloud_name: CLOUDINARY_CLOUD_NAME, api_key: CLOUDINARY_API_KEY, api_secret: CLOUDINARY_API_SECRET });
+      const result = await new Promise((resolve, reject) => {
+        cloudinary.uploader.upload_stream({ folder: 'pal-electrical' }, (err, r) => (err ? reject(err) : resolve(r))).end(req.file.buffer);
+      });
+      return res.json({ url: result.secure_url });
+    } catch (err) {
+      console.error('Cloudinary upload failed:', err.message);
+      throw Object.assign(new Error('Image upload failed. Please try again.'), { status: 502 });
+    }
   }
-  const dir = path.join(__dirname, 'uploads');
-  fs.mkdirSync(dir, { recursive: true });
-  const ext = (path.extname(req.file.originalname) || '.jpg').toLowerCase().replace(/[^.a-z0-9]/g, '');
-  const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
-  fs.writeFileSync(path.join(dir, filename), req.file.buffer);
-  res.json({ url: `/uploads/${filename}` });
+  try {
+    const img = await Image.create({
+      data: req.file.buffer,
+      contentType: req.file.mimetype || 'image/jpeg',
+      filename: req.file.originalname || 'image.jpg',
+      size: req.file.size
+    });
+    // Relative URL: client uploadImage() prefixes it with the API base,
+    // so the stored product/banner URL is absolute and works everywhere.
+    res.json({ url: `/api/images/${img._id}` });
+  } catch (err) {
+    console.error('Mongo image save failed:', err.message);
+    throw Object.assign(new Error('Image upload failed. Please try again.'), { status: 500 });
+  }
+}));
+
+// Public: serve an uploaded photo stored in MongoDB.
+app.get('/api/images/:id', wrap(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(404).json({ error: 'Image not found' });
+  }
+  const img = await Image.findById(req.params.id).lean();
+  if (!img || !img.data) return res.status(404).json({ error: 'Image not found' });
+  res.set({
+    'Content-Type': img.contentType || 'image/jpeg',
+    'Content-Length': img.data.length,
+    'Cache-Control': 'public, max-age=31536000, immutable'
+  });
+  res.send(img.data);
 }));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'API route not found' }));
