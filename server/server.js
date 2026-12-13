@@ -897,12 +897,21 @@ app.get('/api/images/:id', wrap(async (req, res) => {
   }
   const img = await Image.findById(req.params.id).lean();
   if (!img || !img.data) return res.status(404).json({ error: 'Image not found' });
+  // .lean() returns data as BSON Binary, not a Node Buffer (its .length is a
+  // function, which breaks Content-Length) — convert to a real Buffer first.
+  const raw = img.data;
+  let buf;
+  if (Buffer.isBuffer(raw)) buf = raw;
+  else if (ArrayBuffer.isView(raw)) buf = Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength);
+  else if (raw.buffer) buf = Buffer.from(raw.buffer).subarray(0, typeof raw.position === 'number' ? raw.position : undefined);
+  else buf = Buffer.from(raw);
+  if (!buf.length) return res.status(404).json({ error: 'Image not found' });
   res.set({
     'Content-Type': img.contentType || 'image/jpeg',
-    'Content-Length': img.data.length,
+    'Content-Length': buf.length,
     'Cache-Control': 'public, max-age=31536000, immutable'
   });
-  res.send(img.data);
+  res.send(buf);
 }));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'API route not found' }));
