@@ -441,8 +441,12 @@ function Products() {
                 </div>
               ))}
               <label className="pf-photo-add">
+                <span className="pf-plus">📷</span><span>Take Photo</span>
+                <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { if (e.target.files[0]) handleUpload(e.target.files[0]); e.target.value = ''; }} autoComplete="off" />
+              </label>
+              <label className="pf-photo-add">
                 <span className="pf-plus">+</span><span>Upload Photo</span>
-                <input type="file" accept="image/*" hidden onChange={(e) => { if (e.target.files[0]) handleUpload(e.target.files[0]); e.target.value = ''; }} autoComplete="off" />
+                <input type="file" accept="image/*" multiple hidden onChange={async (e) => { for (const file of e.target.files) await handleUpload(file); e.target.value = ''; }} autoComplete="off" />
               </label>
             </div>
             <p className="muted pf-hint">First photo is the main photo{form.variantOf && !editing ? ' for this variant (parent photo used if none)' : ''}. Photos auto square-crop + compress.</p>
