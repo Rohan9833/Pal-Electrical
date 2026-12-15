@@ -31,6 +31,36 @@ export async function uploadImage(file) {
   return data.url.startsWith('http') ? data.url : `${API_BASE}${data.url}`;
 }
 
+// Banner video: upload DIRECTLY from the browser to Cloudinary with a
+// server-signed request, so big videos never hit Vercel's body-size limit.
+export async function uploadBannerVideo(file, onProgress) {
+  const sig = await api('/api/admin/upload-signature', { method: 'POST' });
+  if (!sig.configured) {
+    throw new Error('Cloudinary not set up yet — paste a video URL instead, or add the Cloudinary keys in Vercel first.');
+  }
+  const form = new FormData();
+  form.append('file', file);
+  form.append('api_key', sig.apiKey);
+  form.append('timestamp', sig.timestamp);
+  form.append('signature', sig.signature);
+  form.append('folder', sig.folder);
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `https://api.cloudinary.com/v1_1/${sig.cloudName}/video/upload`);
+    if (xhr.upload && onProgress) {
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    }
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* keep {} */ }
+      if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) resolve(data.secure_url);
+      else reject(new Error((data.error && data.error.message) || 'Video upload failed. Please try again.'));
+    };
+    xhr.onerror = () => reject(new Error('Video upload failed — check your internet and try again.'));
+    xhr.send(form);
+  });
+}
+
 // Client-side compress before upload: keep the FULL photo (no crop),
 // just resize so the longest side is at most maxSide px.
 export function compressImage(file, maxSide = 1000) {

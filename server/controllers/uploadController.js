@@ -35,6 +35,22 @@ exports.uploadImage = wrap(async (req, res) => {
   }
 });
 
+// Signed direct-to-Cloudinary upload (banner videos): the browser uploads
+// straight to Cloudinary so big videos never pass through Vercel's ~4.5 MB
+// serverless body limit. The API secret stays on the server — only a
+// one-time signature for {timestamp, folder} is returned.
+exports.uploadSignature = wrap(async (req, res) => {
+  const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = env;
+  if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_API_KEY || !CLOUDINARY_API_SECRET) {
+    return res.json({ configured: false });
+  }
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = 'pal-electrical';
+  const cloudinary = require('cloudinary').v2;
+  const signature = cloudinary.utils.api_sign_request({ timestamp, folder }, CLOUDINARY_API_SECRET);
+  res.json({ configured: true, cloudName: CLOUDINARY_CLOUD_NAME, apiKey: CLOUDINARY_API_KEY, timestamp, signature, folder });
+});
+
 exports.serveImage = wrap(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
     return res.status(404).json({ error: 'Image not found' });

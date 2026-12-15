@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, compressImage, inr, uploadImage } from './api';
+import { api, compressImage, inr, uploadBannerVideo, uploadImage } from './api';
 import { useStore } from './store';
 import { LanguageLine, Stars } from './components';
 import Bills from './bills';
@@ -695,6 +695,7 @@ function Banners() {
   const { showToast } = useStore();
   const empty = { title: '', paragraph: '', mediaUrl: '', mediaType: 'image', startAt: '', endAt: '', active: true, manuallyEnded: false, sortOrder: 0 };
   const [items, setItems] = useState([]); const [form, setForm] = useState(empty); const [editingId, setEditingId] = useState(null);
+  const [uploading, setUploading] = useState('');
   const load = () => api('/api/admin/banners').then((d) => setItems(d.items)).catch((e) => alert(e.message));
   useEffect(() => { load(); }, []);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -710,11 +711,18 @@ function Banners() {
   async function uploadBanner(file) {
     try {
       const isVideo = file.type.startsWith('video');
-      const toUpload = isVideo ? file : await compressImage(file, 1200);
-      const url = await uploadImage(toUpload);
+      let url;
+      if (isVideo) {
+        // Direct browser -> Cloudinary (signed); big videos can't go via Vercel.
+        setUploading('Uploading video... 0%');
+        url = await uploadBannerVideo(file, (pct) => setUploading(`Uploading video... ${pct}%`));
+      } else {
+        setUploading('Uploading image...');
+        url = await uploadImage(await compressImage(file, 1200));
+      }
       set('mediaUrl', url); set('mediaType', isVideo ? 'video' : 'image');
       showToast('Banner media uploaded');
-    } catch (err) { alert(err.message); }
+    } catch (err) { alert(err.message); } finally { setUploading(''); }
   }
   const toLocal = (d) => (d ? new Date(d).toISOString().slice(0, 16) : '');
   return (
@@ -724,7 +732,8 @@ function Banners() {
         <label>Banner Title (shown on banner + detail page)<input required value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Diwali Scheme" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
         <label>Detail Page Paragraph<textarea value={form.paragraph} onChange={(e) => set('paragraph', e.target.value)} rows="4" placeholder="Full scheme details shown when customer clicks the banner..." autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
         <label>Image / Video URL<input required value={form.mediaUrl} onChange={(e) => set('mediaUrl', e.target.value)} placeholder="https://..." autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
-        <label className="file-label">Or upload banner image/video<input type="file" accept="image/*,video/*" onChange={(e) => e.target.files[0] && uploadBanner(e.target.files[0])} autoComplete="off" /></label>
+        <label className="file-label">Or upload banner image/video<input type="file" accept="image/*,video/*" disabled={!!uploading} onChange={(e) => { if (e.target.files[0]) uploadBanner(e.target.files[0]); e.target.value = ''; }} autoComplete="off" /></label>
+        {uploading && <p className="muted">{uploading} Please wait, do not close this page.</p>}
         <div className="form-grid">
           <label>Type<select value={form.mediaType} onChange={(e) => set('mediaType', e.target.value)} autoComplete="off"><option value="image">Image</option><option value="video">Video</option></select></label>
           <label>Start Date/Time<input type="datetime-local" value={form.startAt} onChange={(e) => set('startAt', e.target.value)} autoComplete="off" /></label>

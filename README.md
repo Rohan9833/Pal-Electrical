@@ -94,7 +94,7 @@ Other root scripts: `npm run client`, `npm run server`, `npm run build`.
 | `JWT_SECRET` | Yes | Long random secret |
 | `CLIENT_URL` | Production | Comma-separated allowed frontend origins |
 | `GOOGLE_CLIENT_ID` | Optional | Enables Google login (same value as client) |
-| `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | Optional, recommended in production | Image uploads go to Cloudinary. If empty, uploads save to `server/uploads/` (local dev only — Vercel filesystem is ephemeral) |
+| `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | Optional (free plan enough) | Photos + banner videos go to Cloudinary; banner videos upload directly from the browser with a server signature. If empty, photos save in MongoDB and banner video upload asks for a pasted video URL. In production add these in Vercel → `pal-electrical-api` → Settings → Environment Variables, then redeploy |
 | `ADMIN_MOBILE` / `ADMIN_PASSWORD` | Seed only | Dummy admin created by `npm run seed` |
 
 ### client/.env
@@ -147,8 +147,10 @@ Other root scripts: `npm run client`, `npm run server`, `npm run build`.
   bulk price change %, bulk CSV import (template in `templates/products-template.csv` —
   fill it in Excel and save as CSV; one row per variant, `variantAttributes` like `Watt=9W;Brand=Philips`,
   multiple image URLs separated by `|`).
-- Image upload with client-side square crop + compression; Cloudinary if configured,
-  else local `server/uploads/`. Image URLs can also be pasted directly.
+- Photo upload (camera or gallery) with client-side compression, full photo kept
+  (no crop); Cloudinary if configured, else MongoDB. Banner videos upload directly
+  from the browser to Cloudinary (signed), or paste a video URL. Image URLs can
+  also be pasted directly.
 - Categories/subcategories CRUD; banners CRUD with schedule/manual end/detail content.
 - Customers: **Login as Customer** (impersonation, clearly bannered, exit back to admin),
   password reset, edit details.
@@ -167,7 +169,10 @@ Other root scripts: `npm run client`, `npm run server`, `npm run build`.
    `client/vercel.json` provides the SPA fallback.
 4. Run the seed once against Atlas (locally with Atlas `MONGO_URI` in `server/.env`):
    `npm run seed`, then change the admin password.
-5. Configure Cloudinary for production image uploads (Vercel disk does not persist).
+5. Optional: create a free Cloudinary account and add `CLOUDINARY_CLOUD_NAME`,
+   `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` to the Vercel backend project
+   (`pal-electrical-api`) env vars, then redeploy — enables Cloudinary photos and
+   direct banner-video uploads. Without it, photos stay in MongoDB.
 6. Update `client/public/sitemap.xml` with the final domain.
 7. Google login: create an OAuth Web Client ID in Google Cloud Console and add your
    domain(s) to Authorized JavaScript origins.
