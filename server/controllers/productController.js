@@ -8,7 +8,7 @@ const { resolveImageValue, resolveImageList } = require('./mediaImageController'
 
 function buildSearchText(p) {
   return [p.name, p.brand, p.categoryName, p.subcategoryName, p.description,
-    ...(p.variants || []).flatMap((v) => [v.label, v.brand, ...(v.attributes || []).flatMap((a) => [a.key, a.value])])].join(' ');
+    ...(p.variants || []).flatMap((v) => [v.label, v.brand, v.description, ...(v.attributes || []).flatMap((a) => [a.key, a.value])])].join(' ');
 }
 
 async function uniqueSlug(base, excludeId) {
@@ -25,10 +25,12 @@ async function normalizeProduct(body, existing) {
       ...(v._id && mongoose.isValidObjectId(v._id) ? { _id: v._id } : {}),
       label: String(v.label).trim(), brand: String(v.brand || body.brand || '').trim(),
       attributes: (v.attributes || []).filter((a) => a && a.key && a.value).map((a) => ({ key: String(a.key).trim(), value: String(a.value).trim() })),
-      price: Number(v.price), mrp: v.mrp === '' || v.mrp == null ? null : Number(v.mrp), image: v.image || ''
+      price: Number(v.price), mrp: v.mrp === '' || v.mrp == null ? null : Number(v.mrp), image: v.image || '',
+      description: String(v.description || ''), images: Array.isArray(v.images) ? v.images.filter(Boolean) : [],
+      featured: !!v.featured, hidden: !!v.hidden
     }));
   if (!variants.length) throw bad('Add at least one variant with label and price');
-  for (const v of variants) v.image = await resolveImageValue(v.image);
+  for (const v of variants) { v.images = await resolveImageList(v.images); v.image = await resolveImageValue(v.image || v.images[0] || ''); if (!v.images.length && v.image) v.images = [v.image]; }
   const category = body.category ? await Category.findById(body.category).lean() : null;
   const subcategory = body.subcategory ? await Category.findById(body.subcategory).lean() : null;
   const data = {
@@ -46,16 +48,25 @@ async function normalizeProduct(body, existing) {
   return data;
 }
 
-async function normalizeVariant(body, fallbackBrand = '') {
+async function normalizeVariant(body, fallbackBrand = '', existing = null) {
   const label = String(body.label || '').trim();
   if (!label) throw bad('Variant name is required');
   if (body.price === '' || body.price == null || Number(body.price) < 0 || Number.isNaN(Number(body.price))) throw bad('Variant price is required');
+  // variantImages = this variant's own photos (Admin > Variants). Legacy
+  // callers send only image/images-for-product; preserve existing on update.
+  const rawImages = Array.isArray(body.variantImages) ? body.variantImages
+    : (existing && Array.isArray(existing.images) ? existing.images : []);
+  const images = await resolveImageList(rawImages);
+  const image = await resolveImageValue(body.image || images[0] || '');
   return {
     label, brand: String(body.brand || fallbackBrand || '').trim(),
     attributes: (body.attributes || []).filter((a) => a && a.key && a.value)
       .map((a) => ({ key: String(a.key).trim(), value: String(a.value).trim() })),
     price: Number(body.price), mrp: body.mrp === '' || body.mrp == null ? null : Number(body.mrp),
-    image: await resolveImageValue(body.image || '')
+    image, images: images.length ? images : (image ? [image] : []),
+    description: body.description !== undefined ? String(body.description || '') : String((existing && existing.description) || ''),
+    featured: body.featured !== undefined ? !!body.featured : !!(existing && existing.featured),
+    hidden: body.hidden !== undefined ? !!body.hidden : !!(existing && existing.hidden)
   };
 }
 
@@ -69,7 +80,7 @@ exports.listProducts = wrap(async (req, res) => {
     const re = new RegExp(`^${String(brand).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
     filter.$or = [{ brand: re }, { 'variants.brand': re }];
   }
-  if (featured === 'true') filter.featured = true;
+  if (featured === 'true') filter.$and = [{ $or: [{ featured: true }, { 'variants.featured': true }] }];
 
   let products;
   if (search.trim()) {
@@ -86,6 +97,7 @@ exports.listProducts = wrap(async (req, res) => {
   }
 
   let cards = products.flatMap(variantCards);
+  if (featured === 'true') cards = cards.filter((c) => c.featured);
   if (minPrice !== undefined && minPrice !== '') cards = cards.filter((c) => c.variant.price >= Number(minPrice));
   if (maxPrice !== undefined && maxPrice !== '') cards = cards.filter((c) => c.variant.price <= Number(maxPrice));
   if (sort === 'price-asc') cards.sort((a, b) => a.variant.price - b.variant.price);
@@ -115,6 +127,8 @@ exports.getProduct = wrap(async (req, res) => {
   const product = await Product.findOne({ slug: req.params.slug, hidden: { $ne: true } }).lean()
     || (mongoose.isValidObjectId(req.params.slug) ? await Product.findOne({ _id: req.params.slug, hidden: { $ne: true } }).lean() : null);
   if (!product) return res.status(404).json({ error: 'Product not found' });
+  product.variants = (product.variants || []).filter((v) => !v.hidden);
+  if (!product.variants.length) return res.status(404).json({ error: 'Product not found' });
   const related = await Product.find({ hidden: { $ne: true }, categoryName: product.categoryName, _id: { $ne: product._id } })
     .sort({ featured: -1, createdAt: -1 }).limit(8).lean();
   res.json({ product, relatedCards: related.flatMap(variantCards).slice(0, 8) });
@@ -123,12 +137,13 @@ exports.getProduct = wrap(async (req, res) => {
 exports.adminListProducts = wrap(async (req, res) => {
   const { search = '' } = req.query;
   const { page, limit, skip } = pageParams(req, 30);
-  const filter = search ? { $or: [{ name: new RegExp(search, 'i') }, { brand: new RegExp(search, 'i') }, { searchText: new RegExp(search, 'i') }] } : {};
+  const esc = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const filter = search ? { $or: [{ name: new RegExp(esc, 'i') }, { brand: new RegExp(esc, 'i') }, { searchText: new RegExp(esc, 'i') }] } : {};
   const [products, total] = await Promise.all([
     Product.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     Product.countDocuments(filter)
   ]);
-  res.json({ products, total, page, limit });
+  res.json({ products, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
 
 exports.adminCreateProduct = wrap(async (req, res) => {
@@ -181,7 +196,7 @@ exports.adminUpdateVariant = wrap(async (req, res) => {
   if (Array.isArray(parent.images)) product.images = await resolveImageList(parent.images);
   if (parent.featured !== undefined) product.featured = !!parent.featured;
   if (parent.hidden !== undefined) product.hidden = !!parent.hidden;
-  Object.assign(variant, await normalizeVariant(req.body || {}, product.brand));
+  Object.assign(variant, await normalizeVariant(req.body || {}, product.brand, variant.toObject ? variant.toObject() : variant));
   if (product.variants.length === 1) product.brand = variant.brand;
   if (variant.brand) await Brand.updateOne({ slug: slugify(variant.brand) }, { $setOnInsert: { name: variant.brand, slug: slugify(variant.brand) } }, { upsert: true });
   product.searchText = buildSearchText(product.toObject());

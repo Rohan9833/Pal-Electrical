@@ -45,13 +45,13 @@ function fuzzyScore(query, text) {
 }
 
 function variantCards(product) {
-  return (product.variants || []).map((v) => ({
+  return (product.variants || []).filter((v) => !v.hidden).map((v) => ({
     cardId: `${product._id}:${v._id}`,
     productId: product._id, slug: product.slug, name: product.name,
-    description: product.description, brand: v.brand || product.brand,
+    description: v.description || product.description, brand: v.brand || product.brand,
     categoryName: product.categoryName, subcategoryName: product.subcategoryName,
-    featured: product.featured,
-    image: v.image || (product.images && product.images[0]) || '',
+    featured: !!(product.featured || v.featured),
+    image: v.image || (v.images && v.images[0]) || (product.images && product.images[0]) || '',
     variant: v
   }));
 }

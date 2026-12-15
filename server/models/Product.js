@@ -7,7 +7,12 @@ const variantSchema = new mongoose.Schema({
   attributes: [{ key: { type: String, trim: true }, value: { type: String, trim: true }, _id: false }],
   price: { type: Number, required: true, min: 0 },
   mrp: { type: Number, default: null, min: 0 }, // optional dummy/MRP price, struck-through
-  image: { type: String, default: '' }
+  image: { type: String, default: '' },
+  // Variant can differ fully from the product (Admin > Variants tab).
+  description: { type: String, default: '' },
+  images: [{ type: String }],
+  featured: { type: Boolean, default: false },
+  hidden: { type: Boolean, default: false }
 }, { _id: true });
 
 const productSchema = new mongoose.Schema({

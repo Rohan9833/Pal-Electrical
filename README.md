@@ -157,6 +157,15 @@ Other root scripts: `npm run client`, `npm run server`, `npm run build`.
   fails (e.g. free limit reached) — response says `storage: cloudinary|mongodb`.
   Banner videos upload directly from the browser to Cloudinary (signed), or
   paste a video URL. Image URLs can also be pasted directly.
+- **Variants (Admin > Variants):** select a product (search, 10 at a time) and
+  add unlimited variants one after another. Each variant can differ fully —
+  name, brand, price/MRP, colour/details, description, photos (link or library
+  name), featured/hidden. Customers see all visible variants on the product
+  page and switch between them. Add Product form has no Variant Name box
+  (auto-made from details + brand); the name field is in Variants tab / edit.
+- Product lists never fetch all at once: customer home/category/search and
+  Admin > Products load 10 at a time with scroll loading; product selectors
+  (Variant of, Variants, Bills picker) search server-side with a small limit.
 - **Image Library (Admin > Images):** upload many photos at once, give each a
   name (e.g. `philips-bulb-9w`). In Add Product's photo link box, type either
   a full image link OR that name — the system finds the image by name.

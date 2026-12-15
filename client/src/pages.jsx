@@ -230,8 +230,9 @@ export function ProductPage() {
   if (error) return <main className="container"><p className="alert alert-error">{error}</p></main>;
   if (!product) return <main className="container"><p className="muted center">Loading...</p></main>;
   const variant = product.variants.find((v) => v._id === variantId) || product.variants[0];
-  const card = { productId: product._id, slug: product.slug, name: product.name, brand: variant.brand || product.brand, image: variant.image || product.images[0] || '', variant };
-  const gallery = [...new Set([card.image, ...(product.images || [])].filter(Boolean))];
+  const card = { productId: product._id, slug: product.slug, name: product.name, brand: variant.brand || product.brand, image: variant.image || (variant.images || [])[0] || product.images[0] || '', variant };
+  // Selected variant's own photos first, then product photos.
+  const gallery = [...new Set([...(variant.images || []), card.image, ...(product.images || [])].filter(Boolean))];
   const wrap = (i) => (gallery.length ? ((i % gallery.length) + gallery.length) % gallery.length : 0);
   const heroPos = wrap(heroIdx);
   const viewerPos = viewerIdx === null || !gallery.length ? null : wrap(viewerIdx);
@@ -276,7 +277,8 @@ export function ProductPage() {
               {variant.attributes.map((a) => <tr key={a.key}><th>{a.key}</th><td className="notranslate" translate="no">{a.value}</td></tr>)}
             </tbody></table>
           )}
-          <p>{product.description}</p>
+          {(product.featured || variant.featured) && <span className="tag">Best Seller</span>}
+          <p>{variant.description || product.description}</p>
           <div className="qty-row">
             <span>Quantity</span>
             <button onClick={() => setQty(Math.max(1, qty - 1))} aria-label="Decrease quantity">−</button>
@@ -296,9 +298,9 @@ export function ProductPage() {
       <div className="variant-cards">
         {product.variants.map((v) => (
           <button key={v._id} className={`variant-card ${v._id === variant._id ? 'selected' : ''}`} onClick={() => setVariantId(v._id)}>
-            <img src={v.image || product.images[0] || 'https://placehold.co/300x300/png?text=Variant'} alt={v.label} loading="lazy" />
+            <img src={v.image || (v.images || [])[0] || product.images[0] || 'https://placehold.co/300x300/png?text=Variant'} alt={v.label} loading="lazy" />
             <span className="variant-card-label notranslate" translate="no">{v.label}</span>
-            <span className="variant-card-desc notranslate" translate="no">{[v.brand || product.brand, ...(v.attributes || []).map((a) => `${a.key}: ${a.value}`)].filter(Boolean).join(' · ')}</span>
+            <span className="variant-card-desc notranslate" translate="no">{[v.brand || product.brand, ...(v.attributes || []).map((a) => `${a.key}: ${a.value}`), v.description].filter(Boolean).join(' · ')}</span>
             <Price price={v.price} mrp={v.mrp} />
           </button>
         ))}
