@@ -157,6 +157,12 @@ Other root scripts: `npm run client`, `npm run server`, `npm run build`.
   fails (e.g. free limit reached) — response says `storage: cloudinary|mongodb`.
   Banner videos upload directly from the browser to Cloudinary (signed), or
   paste a video URL. Image URLs can also be pasted directly.
+- **Image Library (Admin > Images):** upload many photos at once, give each a
+  name (e.g. `philips-bulb-9w`). In Add Product's photo link box, type either
+  a full image link OR that name — the system finds the image by name.
+  Same name can be reused in many products. Bulk CSV `images` column also
+  accepts names (separate multiple with `|`). Deleting a library name does
+  not break products already using the photo.
 - Categories/subcategories CRUD; banners CRUD with schedule/manual end/detail content.
 - Customers: **Login as Customer** (impersonation, clearly bannered, exit back to admin),
   password reset, edit details.

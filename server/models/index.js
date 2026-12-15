@@ -7,5 +7,6 @@ module.exports = {
   Order: require('./Order'),
   Rating: require('./Rating'),
   Bill: require('./Bill'),
-  Image: require('./Image')
+  Image: require('./Image'),
+  MediaImage: require('./MediaImage')
 };

@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { Category, Brand, Product } = require('../models');
 const { wrap, bad } = require('../middleware/error');
 const { slugify, pageParams, fuzzyScore, variantCards } = require('../utils/helpers');
+const { resolveImageValue, resolveImageList } = require('./mediaImageController');
 
 // ---- Admin: products ----
 
@@ -27,6 +28,7 @@ async function normalizeProduct(body, existing) {
       price: Number(v.price), mrp: v.mrp === '' || v.mrp == null ? null : Number(v.mrp), image: v.image || ''
     }));
   if (!variants.length) throw bad('Add at least one variant with label and price');
+  for (const v of variants) v.image = await resolveImageValue(v.image);
   const category = body.category ? await Category.findById(body.category).lean() : null;
   const subcategory = body.subcategory ? await Category.findById(body.subcategory).lean() : null;
   const data = {
@@ -35,7 +37,7 @@ async function normalizeProduct(body, existing) {
     categoryName: category ? category.name : String(body.categoryName || ''),
     subcategoryName: subcategory ? subcategory.name : String(body.subcategoryName || ''),
     brand: String(body.brand || '').trim(),
-    images: (body.images || []).filter(Boolean),
+    images: await resolveImageList(body.images || []),
     variants, featured: !!body.featured, hidden: !!body.hidden
   };
   data.slug = existing && existing.name === name ? existing.slug : await uniqueSlug(name, existing && existing._id);
@@ -44,7 +46,7 @@ async function normalizeProduct(body, existing) {
   return data;
 }
 
-function normalizeVariant(body, fallbackBrand = '') {
+async function normalizeVariant(body, fallbackBrand = '') {
   const label = String(body.label || '').trim();
   if (!label) throw bad('Variant name is required');
   if (body.price === '' || body.price == null || Number(body.price) < 0 || Number.isNaN(Number(body.price))) throw bad('Variant price is required');
@@ -53,7 +55,7 @@ function normalizeVariant(body, fallbackBrand = '') {
     attributes: (body.attributes || []).filter((a) => a && a.key && a.value)
       .map((a) => ({ key: String(a.key).trim(), value: String(a.value).trim() })),
     price: Number(body.price), mrp: body.mrp === '' || body.mrp == null ? null : Number(body.mrp),
-    image: body.image || ''
+    image: await resolveImageValue(body.image || '')
   };
 }
 
@@ -145,9 +147,9 @@ exports.adminUpdateProduct = wrap(async (req, res) => {
 exports.adminAddVariant = wrap(async (req, res) => {
   const product = await Product.findById(req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
-  const variant = normalizeVariant(req.body || {}, product.brand);
+  const variant = await normalizeVariant(req.body || {}, product.brand);
   product.variants.push(variant);
-  for (const img of (req.body.images || []).filter(Boolean)) {
+  for (const img of await resolveImageList(req.body.images || [])) {
     if (!product.images.includes(img)) product.images.push(img);
   }
   if (variant.brand) await Brand.updateOne({ slug: slugify(variant.brand) }, { $setOnInsert: { name: variant.brand, slug: slugify(variant.brand) } }, { upsert: true });
@@ -176,10 +178,10 @@ exports.adminUpdateVariant = wrap(async (req, res) => {
     product.categoryName = category ? category.name : product.categoryName;
     product.subcategoryName = subcategory ? subcategory.name : '';
   }
-  if (Array.isArray(parent.images)) product.images = parent.images.filter(Boolean);
+  if (Array.isArray(parent.images)) product.images = await resolveImageList(parent.images);
   if (parent.featured !== undefined) product.featured = !!parent.featured;
   if (parent.hidden !== undefined) product.hidden = !!parent.hidden;
-  Object.assign(variant, normalizeVariant(req.body || {}, product.brand));
+  Object.assign(variant, await normalizeVariant(req.body || {}, product.brand));
   if (product.variants.length === 1) product.brand = variant.brand;
   if (variant.brand) await Brand.updateOne({ slug: slugify(variant.brand) }, { $setOnInsert: { name: variant.brand, slug: slugify(variant.brand) } }, { upsert: true });
   product.searchText = buildSearchText(product.toObject());

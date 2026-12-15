@@ -11,6 +11,7 @@ router.get('/search/suggestions', productController.searchSuggestions);
 router.use('/orders', require('./orderRoutes'));
 router.use('/ratings', require('./ratingRoutes'));
 router.use('/admin/bills', require('./billRoutes'));
+router.use('/admin/media-images', require('./mediaImageRoutes'));
 router.use('/admin', require('./adminRoutes'));
 router.use('/', require('./uploadRoutes')); // /admin/upload, /images/:id
 

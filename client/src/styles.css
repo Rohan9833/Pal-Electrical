@@ -559,3 +559,20 @@ font { background: transparent !important; box-shadow: none !important; }
 .img-viewer-dots { position: absolute; bottom: calc(48px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
 .img-viewer-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.4); }
 .img-viewer-dots i.on { background: var(--yellow); }
+
+/* Admin Image Library */
+.mi-upload-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.mi-pending { display: grid; gap: 8px; margin-bottom: 14px; }
+.mi-pending-row { display: flex; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 8px; }
+.mi-pending-row img { width: 54px; height: 54px; object-fit: contain; background: #eef2f7; border-radius: 9px; flex: none; }
+.mi-pending-row input { width: 100%; }
+.mi-ok { color: #1a7f37; font-weight: 700; }
+.mi-err { color: #c0392b; font-weight: 600; display: block; }
+.mi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 800px) { .mi-grid { grid-template-columns: repeat(4, 1fr); } }
+.mi-card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 8px; display: grid; gap: 6px; }
+.mi-card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #eef2f7; border-radius: 9px; }
+.mi-card strong { font-size: 13px; word-break: break-all; }
+.mi-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.mi-actions .btn { padding: 5px 8px; font-size: 12px; }
+.mi-more { margin-top: 12px; }
