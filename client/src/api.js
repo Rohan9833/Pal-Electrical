@@ -31,21 +31,27 @@ export async function uploadImage(file) {
   return data.url.startsWith('http') ? data.url : `${API_BASE}${data.url}`;
 }
 
-// Client-side compress + square crop before upload (point 71).
-export function compressSquareImage(file, size = 800) {
+// Client-side compress before upload: keep the FULL photo (no crop),
+// just resize so the longest side is at most maxSide px.
+export function compressImage(file, maxSide = 1000) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
       const canvas = document.createElement('canvas');
-      canvas.width = size; canvas.height = size;
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
       const ctx = canvas.getContext('2d');
-      const side = Math.min(img.width, img.height);
-      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+      ctx.fillStyle = '#ffffff'; // white background if photo has transparency
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(url);
-      canvas.toBlob((blob) => resolve(new File([blob], 'product.jpg', { type: 'image/jpeg' })), 'image/jpeg', 0.82);
+      canvas.toBlob((blob) => (blob
+        ? resolve(new File([blob], 'product.jpg', { type: 'image/jpeg' }))
+        : reject(new Error('Could not process this photo. Please try another.'))), 'image/jpeg', 0.82);
     };
-    img.onerror = reject;
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read this photo. Please try another.')); };
     img.src = url;
   });
 }

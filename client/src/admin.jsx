@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, compressSquareImage, inr, uploadImage } from './api';
+import { api, compressImage, inr, uploadImage } from './api';
 import { useStore } from './store';
 import { LanguageLine, Stars } from './components';
 import Bills from './bills';
@@ -295,7 +295,7 @@ function Products() {
   }
   async function handleUpload(file) {
     try {
-      const url = await uploadImage(await compressSquareImage(file));
+      const url = await uploadImage(await compressImage(file));
       setForm((f) => ({ ...f, images: [...f.images, url] }));
       showToast('Image uploaded');
     } catch (err) { alert(err.message); }
@@ -449,7 +449,7 @@ function Products() {
                 <input type="file" accept="image/*" multiple hidden onChange={async (e) => { for (const file of e.target.files) await handleUpload(file); e.target.value = ''; }} autoComplete="off" />
               </label>
             </div>
-            <p className="muted pf-hint">First photo is the main photo{form.variantOf && !editing ? ' for this variant (parent photo used if none)' : ''}. Photos auto square-crop + compress.</p>
+            <p className="muted pf-hint">First photo is the main photo{form.variantOf && !editing ? ' for this variant (parent photo used if none)' : ''}. Full photo is kept, auto compressed. Customers can tap to view it full size.</p>
             <details className="pf-url">
               <summary>Paste photo URL instead</summary>
               <div className="pf-url-row">
@@ -710,7 +710,7 @@ function Banners() {
   async function uploadBanner(file) {
     try {
       const isVideo = file.type.startsWith('video');
-      const toUpload = isVideo ? file : await compressSquareImage(file, 1200);
+      const toUpload = isVideo ? file : await compressImage(file, 1200);
       const url = await uploadImage(toUpload);
       set('mediaUrl', url); set('mediaType', isVideo ? 'video' : 'image');
       showToast('Banner media uploaded');

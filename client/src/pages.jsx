@@ -169,6 +169,7 @@ export function ProductPage() {
   const [variantId, setVariantId] = useState(searchParams.get('variant') || '');
   const [qty, setQty] = useState(1);
   const [error, setError] = useState('');
+  const [viewerIdx, setViewerIdx] = useState(null); // fullscreen image viewer
 
   useEffect(() => {
     api(`/api/products/${slug}`).then((d) => {
@@ -179,19 +180,43 @@ export function ProductPage() {
     return () => { document.title = 'Pal Electrical Plumbing and Hardware — Andheri East, Mumbai'; };
   }, [slug]);
 
+  // Fullscreen viewer: Esc/arrows + lock body scroll while open.
+  useEffect(() => {
+    if (viewerIdx === null) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => {
+      if (e.key === 'Escape') setViewerIdx(null);
+      else if (e.key === 'ArrowRight') setViewerIdx((i) => (i === null ? i : i + 1));
+      else if (e.key === 'ArrowLeft') setViewerIdx((i) => (i === null ? i : i - 1));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = prevOverflow; window.removeEventListener('keydown', onKey); };
+  }, [viewerIdx === null]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (error) return <main className="container"><p className="alert alert-error">{error}</p></main>;
   if (!product) return <main className="container"><p className="muted center">Loading...</p></main>;
   const variant = product.variants.find((v) => v._id === variantId) || product.variants[0];
   const card = { productId: product._id, slug: product.slug, name: product.name, brand: variant.brand || product.brand, image: variant.image || product.images[0] || '', variant };
+  const gallery = [...new Set([card.image, ...(product.images || [])].filter(Boolean))];
+  const viewerPos = viewerIdx === null || !gallery.length ? null
+    : ((viewerIdx % gallery.length) + gallery.length) % gallery.length;
 
   return (
     <main className="container product-page">
       <p className="breadcrumb"><Link to="/">Home</Link> / {product.categoryName} / {product.subcategoryName}</p>
       <div className="product-main">
         <div className="product-gallery">
-          <img className="product-hero" src={card.image || 'https://placehold.co/600x600/png?text=Pal+Electrical'} alt={product.name} />
+          <div className="hero-wrap">
+            <img className="product-hero" src={card.image || 'https://placehold.co/600x600/png?text=Pal+Electrical'} alt={product.name}
+              onClick={() => gallery.length && setViewerIdx(0)} title="Tap to view full image" />
+            {gallery.length > 0 && <span className="hero-zoom-hint">🔍 Tap to view full</span>}
+          </div>
           <div className="thumb-row">
-            {(product.images || []).map((src) => <img key={src} src={src} alt={product.name} loading="lazy" />)}
+            {gallery.map((src, i) => (
+              <img key={src} src={src} alt={product.name} loading="lazy" title="Tap to view full image"
+                onClick={() => setViewerIdx(i)} />
+            ))}
           </div>
         </div>
         <div className="product-info">
@@ -237,6 +262,28 @@ export function ProductPage() {
         <h2 className="section-title">Related Products</h2>
         <div className="grid">{related.map((c) => <ProductCard key={c.cardId} card={c} />)}</div>
       </>}
+
+      {viewerPos !== null && (
+        <div className="img-viewer" role="dialog" aria-label="Full product image" onClick={() => setViewerIdx(null)}>
+          <button type="button" className="img-viewer-close" aria-label="Close"
+            onClick={(e) => { e.stopPropagation(); setViewerIdx(null); }}>×</button>
+          {gallery.length > 1 && (
+            <button type="button" className="img-viewer-nav img-viewer-prev" aria-label="Previous image"
+              onClick={(e) => { e.stopPropagation(); setViewerIdx(viewerPos - 1); }}>‹</button>
+          )}
+          <img src={gallery[viewerPos]} alt={product.name} onClick={(e) => e.stopPropagation()} />
+          {gallery.length > 1 && (
+            <button type="button" className="img-viewer-nav img-viewer-next" aria-label="Next image"
+              onClick={(e) => { e.stopPropagation(); setViewerIdx(viewerPos + 1); }}>›</button>
+          )}
+          {gallery.length > 1 && (
+            <>
+              <div className="img-viewer-dots">{gallery.map((src, i) => <i key={src} className={i === viewerPos ? 'on' : ''} />)}</div>
+              <span className="img-viewer-count notranslate" translate="no">{viewerPos + 1} / {gallery.length}</span>
+            </>
+          )}
+        </div>
+      )}
     </main>
   );
 }
