@@ -1,14 +1,51 @@
-import React from 'react';
-import { Route, Routes } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { Footer, Header } from './components';
 import { AccountPage, BannerPage, CartPage, CategoryPage, CheckoutPage, HomePage, LoginPage, OrderSuccessPage, ProductPage, RatingsPage, SearchPage } from './pages';
 import AdminPage from './admin';
 import { useStore } from './store';
 
+// SPA route changes keep scroll position by default — reset to top on every
+// forward navigation (product/category/search/cart/checkout/admin tabs).
+// Back/forward (POP) restores the saved position; hash links keep anchors.
+function ScrollToTop() {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const positions = useRef(new Map());
+  const keyRef = useRef(location.key);
+  keyRef.current = location.key;
+
+  useEffect(() => {
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => { positions.current.set(keyRef.current, window.scrollY); ticking = false; });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (location.hash) {
+      const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (el) { el.scrollIntoView(); return; }
+    }
+    if (navigationType === 'POP' && positions.current.has(location.key)) {
+      window.scrollTo(0, positions.current.get(location.key));
+      return;
+    }
+    window.scrollTo(0, 0);
+  }, [location.pathname, location.search, location.hash, location.key, navigationType]);
+
+  return null;
+}
+
 export default function App() {
   const { toast } = useStore();
   return (
     <div className="app">
+      <ScrollToTop />
       <Header />
       <Routes>
         <Route path="/" element={<HomePage />} />

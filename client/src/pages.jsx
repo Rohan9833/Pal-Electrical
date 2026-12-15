@@ -297,7 +297,7 @@ export function ProductPage() {
       <h2 className="section-title">Other Variants</h2>
       <div className="variant-cards">
         {product.variants.map((v) => (
-          <button key={v._id} className={`variant-card ${v._id === variant._id ? 'selected' : ''}`} onClick={() => setVariantId(v._id)}>
+          <button key={v._id} className={`variant-card ${v._id === variant._id ? 'selected' : ''}`} onClick={() => { setVariantId(v._id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
             <img src={v.image || (v.images || [])[0] || product.images[0] || 'https://placehold.co/300x300/png?text=Variant'} alt={v.label} loading="lazy" />
             <span className="variant-card-label notranslate" translate="no">{v.label}</span>
             <span className="variant-card-desc notranslate" translate="no">{[v.brand || product.brand, ...(v.attributes || []).map((a) => `${a.key}: ${a.value}`), v.description].filter(Boolean).join(' · ')}</span>
