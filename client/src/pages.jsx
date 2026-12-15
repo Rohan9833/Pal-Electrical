@@ -265,6 +265,27 @@ export function ProductPage() {
               ))}
             </div>
           )}
+          {product.variants.length > 1 && (
+            <div className="variant-selector">
+              <p className="variant-selector-label">
+                <strong>Selected Variant:</strong>{' '}
+                <span className="notranslate" translate="no">{variant.label}</span>
+              </p>
+              <div className="variant-tiles" role="listbox" aria-label="Choose variant">
+                {product.variants.map((v) => (
+                  <button key={v._id} type="button" role="option" aria-selected={v._id === variant._id}
+                    className={`variant-tile ${v._id === variant._id ? 'selected' : ''}`} title={v.label}
+                    onClick={() => { setVariantId(v._id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                    <span className="variant-tile-img">
+                      <img src={v.image || (v.images || [])[0] || product.images[0] || 'https://placehold.co/300x300/png?text=Variant'}
+                        alt={v.label} loading="lazy" draggable={false} />
+                    </span>
+                    <span className="variant-tile-name notranslate" translate="no">{v.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
         <div className="product-info">
           {(variant.brand || product.brand) && <div className="card-brand notranslate" translate="no">{variant.brand || product.brand}</div>}
@@ -292,18 +313,6 @@ export function ProductPage() {
               href={`https://wa.me/91${SHOP.phones[0]}?text=${encodeURIComponent(`Hi, I want to enquire about ${product.name} (${variant.label}) - ${inr(variant.price)}`)}`}>WhatsApp Enquiry</a>
           </div>
         </div>
-      </div>
-
-      <h2 className="section-title">Other Variants</h2>
-      <div className="variant-cards">
-        {product.variants.map((v) => (
-          <button key={v._id} className={`variant-card ${v._id === variant._id ? 'selected' : ''}`} onClick={() => { setVariantId(v._id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-            <img src={v.image || (v.images || [])[0] || product.images[0] || 'https://placehold.co/300x300/png?text=Variant'} alt={v.label} loading="lazy" />
-            <span className="variant-card-label notranslate" translate="no">{v.label}</span>
-            <span className="variant-card-desc notranslate" translate="no">{[v.brand || product.brand, ...(v.attributes || []).map((a) => `${a.key}: ${a.value}`), v.description].filter(Boolean).join(' · ')}</span>
-            <Price price={v.price} mrp={v.mrp} />
-          </button>
-        ))}
       </div>
 
       {related.length > 0 && <>
