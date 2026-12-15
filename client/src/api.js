@@ -54,9 +54,9 @@ export async function uploadBannerVideo(file, onProgress) {
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch { /* keep {} */ }
       if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) resolve(data.secure_url);
-      else reject(new Error((data.error && data.error.message) || 'Video upload failed. Please try again.'));
+      else reject(new Error('Cloudinary video upload failed — its free limit may be reached. Paste a video URL instead, or use a banner photo (photos automatically fall back to our own storage).'));
     };
-    xhr.onerror = () => reject(new Error('Video upload failed — check your internet and try again.'));
+    xhr.onerror = () => reject(new Error('Cloudinary video upload failed — check your internet, or paste a video URL instead. Banner photos still work (they fall back to our own storage).'));
     xhr.send(form);
   });
 }

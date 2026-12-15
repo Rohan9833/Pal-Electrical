@@ -40,10 +40,15 @@ models/         User, Category, Brand, Product, Banner, Order, Rating, Bill, Ima
 controllers/    auth, product, category, order, admin, banner, rating, bill, upload
 routes/         one router per area, mounted under /api by routes/index.js
 utils/          helpers.js (pagination, slug, fuzzy search, cards), crud.js
-uploads/        local-only folder — product/banner photos are stored in
-                MongoDB (served from /api/images/:id) because Vercel's
-                filesystem is read-only; Cloudinary is used instead if its
-                env keys are set
+uploads/        local-only folder — it CANNOT be used on Vercel (read-only
+                filesystem, the old EROFS error). Photo storage is both-ways:
+                Cloudinary is primary (when its env keys are set); if a
+                Cloudinary upload fails for any reason (free-plan limit
+                reached, account disabled, network, bad keys) the photo
+                automatically falls back to MongoDB (served from
+                /api/images/:id), so photo upload succeeds either way.
+                Banner videos go direct browser -> Cloudinary only (too big
+                for MongoDB/Vercel); if that fails, paste a video URL.
 seed.js         dummy data seeder (npm run seed)
 ```
 
@@ -148,9 +153,10 @@ Other root scripts: `npm run client`, `npm run server`, `npm run build`.
   fill it in Excel and save as CSV; one row per variant, `variantAttributes` like `Watt=9W;Brand=Philips`,
   multiple image URLs separated by `|`).
 - Photo upload (camera or gallery) with client-side compression, full photo kept
-  (no crop); Cloudinary if configured, else MongoDB. Banner videos upload directly
-  from the browser to Cloudinary (signed), or paste a video URL. Image URLs can
-  also be pasted directly.
+  (no crop); Cloudinary primary with automatic MongoDB fallback if Cloudinary
+  fails (e.g. free limit reached) — response says `storage: cloudinary|mongodb`.
+  Banner videos upload directly from the browser to Cloudinary (signed), or
+  paste a video URL. Image URLs can also be pasted directly.
 - Categories/subcategories CRUD; banners CRUD with schedule/manual end/detail content.
 - Customers: **Login as Customer** (impersonation, clearly bannered, exit back to admin),
   password reset, edit details.

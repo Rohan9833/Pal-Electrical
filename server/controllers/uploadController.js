@@ -3,6 +3,11 @@ const { Image } = require('../models');
 const env = require('../config/env');
 const { wrap, bad } = require('../middleware/error');
 
+// Photo upload works BOTH ways: Cloudinary is primary; if it fails for any
+// reason (free-plan limit reached, account disabled, network, bad keys) the
+// photo automatically falls back to MongoDB, so the upload still succeeds.
+// (The uploads/ folder cannot be the fallback — Vercel's filesystem is
+// read-only, which caused the old EROFS error.)
 exports.uploadImage = wrap(async (req, res) => {
   if (!req.file) throw bad('No image file received');
   const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = env;
@@ -13,10 +18,11 @@ exports.uploadImage = wrap(async (req, res) => {
       const result = await new Promise((resolve, reject) => {
         cloudinary.uploader.upload_stream({ folder: 'pal-electrical' }, (err, r) => (err ? reject(err) : resolve(r))).end(req.file.buffer);
       });
-      return res.json({ url: result.secure_url });
+      if (result && result.secure_url) return res.json({ url: result.secure_url, storage: 'cloudinary' });
+      throw new Error('Cloudinary returned no URL');
     } catch (err) {
-      console.error('Cloudinary upload failed:', err.message);
-      throw Object.assign(new Error('Image upload failed. Please try again.'), { status: 502 });
+      // Fall through to MongoDB below — never fail the upload for this.
+      console.error('Cloudinary upload failed, falling back to MongoDB:', err.message);
     }
   }
   try {
@@ -28,7 +34,7 @@ exports.uploadImage = wrap(async (req, res) => {
     });
     // Relative URL: client uploadImage() prefixes it with the API base,
     // so the stored product/banner URL is absolute and works everywhere.
-    res.json({ url: `/api/images/${img._id}` });
+    res.json({ url: `/api/images/${img._id}`, storage: 'mongodb' });
   } catch (err) {
     console.error('Mongo image save failed:', err.message);
     throw Object.assign(new Error('Image upload failed. Please try again.'), { status: 500 });
