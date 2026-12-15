@@ -240,7 +240,7 @@ function Products() {
     if (!form.category) { setError('Please select a category.'); scrollToId('pf-category'); return; }
     if (!form.name.trim()) { setError('Please enter the product name.'); scrollToId('pf-details'); return; }
     if (form.price === '' || Number(form.price) < 0) { setError('Please enter the price.'); scrollToId('pf-price'); return; }
-    const label = form.variantLabel.trim() || autoLabel();
+    const label = (editing ? form.variantLabel.trim() : '') || autoLabel();
     const item = {
       label, brand: form.brand.trim(), price: Number(form.price),
       mrp: form.mrp === '' ? null : Number(form.mrp),
@@ -327,7 +327,7 @@ function Products() {
   const previewImg = photos[0] || (parent && ((parent.images || [])[0] || '')) || '';
   const discount = Number(form.mrp) > Number(form.price) && Number(form.price) > 0
     ? Math.round((1 - Number(form.price) / Number(form.mrp)) * 100) : 0;
-  const previewLabel = form.variantLabel.trim() || autoLabel();
+  const previewLabel = (editing ? form.variantLabel.trim() : '') || autoLabel();
   const steps = [
     { n: 1, label: 'Category', done: !!form.category, sub: catName, target: 'pf-category' },
     { n: 2, label: 'Details', done: !!form.name.trim(), sub: form.name, target: 'pf-details' },
@@ -467,8 +467,10 @@ function Products() {
 
           <section className="pf-card" id="pf-price">
             <header className="pf-card-head"><h3>Price &amp; Details</h3>{form.price !== '' && <span className="pf-done">✓</span>}</header>
-            <label className="pf-field">Variant Name <small>(optional — auto-made from details + brand)</small>
-              <input className="pf-input" value={form.variantLabel} onChange={(e) => set('variantLabel', e.target.value)} placeholder="e.g. 12W Philips" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+            {editing && (
+              <label className="pf-field">Variant Name <small>(optional — auto-made from details + brand)</small>
+                <input className="pf-input" value={form.variantLabel} onChange={(e) => set('variantLabel', e.target.value)} placeholder="e.g. 12W Philips" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
+            )}
             <div className="pf-price-row">
               <label className="pf-field">Price ₹ *
                 <input className="pf-input" type="number" inputMode="decimal" min="0" value={form.price} onChange={(e) => set('price', e.target.value)} placeholder="129" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
