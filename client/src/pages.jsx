@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, inr, SHOP } from './api';
+import { api, inr, reverseGeocode, SHOP } from './api';
 import { useStore } from './store';
 import { FilterBar, Pagination, Price, ProductCard, Stars } from './components';
 
@@ -384,19 +384,57 @@ export function CartPage() {
   );
 }
 
-function LocationMap({ lat, lng, setLatLng }) {
+function LocationMap({ lat, lng, setLatLng, onPinMoved }) {
   const mapRef = useRef(null); const markerRef = useRef(null); const leafletRef = useRef(null);
+  const wrapRef = useRef(null);
+  const [active, setActive] = useState(false);
+  const activeRef = useRef(false);
+  const callbacksRef = useRef({ setLatLng, onPinMoved });
+  callbacksRef.current = { setLatLng, onPinMoved };
+
+  // Locked by default so a finger starting on the map scrolls the PAGE,
+  // not the map. Tap the map to unlock (move pin / zoom), Done or tap
+  // outside locks it again.
+  function applyLock(map, marker, on) {
+    const method = on ? 'enable' : 'disable';
+    if (map.dragging) map.dragging[method]();
+    if (map.scrollWheelZoom) map.scrollWheelZoom[method]();
+    if (map.touchZoom) map.touchZoom[method]();
+    if (map.doubleClickZoom) map.doubleClickZoom[method]();
+    if (map.boxZoom) map.boxZoom[method]();
+    if (map.keyboard) map.keyboard[method]();
+    if (marker && marker.dragging) marker.dragging[method]();
+  }
+  function setMapActive(on) {
+    activeRef.current = on; setActive(on);
+    const map = mapRef.current?._map;
+    if (map) applyLock(map, markerRef.current, on);
+  }
+
   useEffect(() => {
     let cancelled = false;
     import('leaflet').then((L) => {
       if (cancelled || !mapRef.current || leafletRef.current) return;
       leafletRef.current = L;
-      const map = L.map(mapRef.current).setView([lat || SHOP.lat, lng || SHOP.lng], 15);
+      const map = L.map(mapRef.current, {
+        dragging: false, scrollWheelZoom: false, touchZoom: false,
+        doubleClickZoom: false, boxZoom: false, keyboard: false, zoomControl: false
+      }).setView([lat || SHOP.lat, lng || SHOP.lng], 15);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);
-      const marker = L.marker([lat || SHOP.lat, lng || SHOP.lng], { draggable: true }).addTo(map);
-      marker.on('dragend', () => { const p = marker.getLatLng(); setLatLng(p.lat, p.lng); });
-      map.on('click', (e) => { marker.setLatLng(e.latlng); setLatLng(e.latlng.lat, e.latlng.lng); });
+      const marker = L.marker([lat || SHOP.lat, lng || SHOP.lng], { draggable: false }).addTo(map);
+      marker.on('dragend', () => {
+        const p = marker.getLatLng();
+        callbacksRef.current.setLatLng(p.lat, p.lng);
+        if (callbacksRef.current.onPinMoved) callbacksRef.current.onPinMoved(p.lat, p.lng);
+      });
+      map.on('click', (e) => {
+        if (!activeRef.current) return; // first tap only unlocks, pin stays
+        marker.setLatLng(e.latlng);
+        callbacksRef.current.setLatLng(e.latlng.lat, e.latlng.lng);
+        if (callbacksRef.current.onPinMoved) callbacksRef.current.onPinMoved(e.latlng.lat, e.latlng.lng);
+      });
       markerRef.current = marker; mapRef.current._map = map;
+      applyLock(map, marker, activeRef.current);
     }).catch(() => {});
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -407,7 +445,30 @@ function LocationMap({ lat, lng, setLatLng }) {
       if (mapRef.current?._map) mapRef.current._map.setView([lat, lng], 16);
     }
   }, [lat, lng]);
-  return <div ref={mapRef} className="map-box" aria-label="Delivery location map. Drag the pin to your building." />;
+  useEffect(() => {
+    if (!active) return undefined;
+    const onOutside = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setMapActive(false); };
+    document.addEventListener('pointerdown', onOutside);
+    return () => document.removeEventListener('pointerdown', onOutside);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+
+  return (
+    <div ref={wrapRef} className={`map-wrap${active ? ' map-active' : ' map-locked'}`}>
+      <div ref={mapRef} className="map-box" aria-label="Delivery location map. Tap the map to move the pin to your building." />
+      {!active && (
+        <button type="button" className="map-lock-overlay" onClick={() => setMapActive(true)} aria-label="Tap map to move pin">
+          <span className="map-hint">📍 Tap map to move pin</span>
+        </button>
+      )}
+      {active && (
+        <>
+          <span className="map-hint map-hint-active">Map active — drag pin or tap place</span>
+          <button type="button" className="map-done-btn" onClick={() => setMapActive(false)}>Done</button>
+        </>
+      )}
+    </div>
+  );
 }
 
 export function CheckoutPage() {
@@ -417,6 +478,13 @@ export function CheckoutPage() {
   const [latLng, setLatLng] = useState({ lat: null, lng: null });
   const [error, setError] = useState(''); const [placing, setPlacing] = useState(false);
   const [locMsg, setLocMsg] = useState('');
+  // Values WE auto-filled from location — only these (or empty fields) may
+  // be overwritten by a later GPS/pin lookup. Anything the customer typed
+  // or edited themselves is never overwritten.
+  const autoFilledRef = useRef({ address: '', area: '', pincode: '' });
+  const geocodeSeqRef = useRef(0);
+  const geocodeTimerRef = useRef(null);
+  const lastGeocodeAtRef = useRef(0);
 
   useEffect(() => {
     if (user?.addresses?.length) {
@@ -426,14 +494,58 @@ export function CheckoutPage() {
     }
   }, [user]);
 
+  function applyGeocoded(found) {
+    setForm((f) => {
+      const next = { ...f };
+      for (const k of ['address', 'area', 'pincode']) {
+        if (found[k] && (!f[k] || f[k] === autoFilledRef.current[k])) {
+          next[k] = found[k];
+          autoFilledRef.current[k] = found[k];
+        }
+      }
+      return next;
+    });
+  }
+
+  // Debounced + throttled (Nominatim fair use ~1 req/sec), stale replies ignored.
+  function fetchAddressFor(lat, lng, delay = 0) {
+    const seq = ++geocodeSeqRef.current;
+    if (geocodeTimerRef.current) clearTimeout(geocodeTimerRef.current);
+    const wait = Math.max(delay, 1100 - (Date.now() - lastGeocodeAtRef.current), 0);
+    setLocMsg('Fetching address...');
+    geocodeTimerRef.current = setTimeout(async () => {
+      lastGeocodeAtRef.current = Date.now();
+      try {
+        const found = await reverseGeocode(lat, lng);
+        if (seq !== geocodeSeqRef.current) return;
+        applyGeocoded(found);
+        if (found.pincode) {
+          setLocMsg(`Address filled from location${found.area ? ` — ${found.area}` : ''} ${found.pincode}. Please check your flat/building. Tap map to adjust pin.`);
+        } else {
+          setLocMsg('Location set, but pincode was not found. Please enter pincode manually.');
+        }
+      } catch {
+        if (seq !== geocodeSeqRef.current) return;
+        setLocMsg('Location set. Address could not be fetched — please enter pincode and address manually.');
+      }
+    }, wait);
+  }
+
   function useCurrentLocation() {
     if (!navigator.geolocation) { setLocMsg('Location is not supported in this browser. Please type your address.'); return; }
     setLocMsg('Asking location permission...');
     navigator.geolocation.getCurrentPosition(
-      (pos) => { setLatLng({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setLocMsg('Location set. Drag the pin to your exact building if needed.'); },
+      (pos) => {
+        setLatLng({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        fetchAddressFor(pos.coords.latitude, pos.coords.longitude);
+      },
       () => setLocMsg('Location permission denied. Please type your address and area.'),
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  }
+
+  function handlePinMoved(lat, lng) {
+    fetchAddressFor(lat, lng, 600);
   }
 
   async function placeOrder(e) {
@@ -467,7 +579,7 @@ export function CheckoutPage() {
         <label>Pincode<input value={form.pincode} onChange={set('pincode')} inputMode="numeric" maxLength="6" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} /></label>
         <button type="button" className="btn btn-outline" onClick={useCurrentLocation}>Use My Current Location</button>
         {locMsg && <p className="muted">{locMsg}</p>}
-        <LocationMap lat={latLng.lat} lng={latLng.lng} setLatLng={(lat, lng) => setLatLng({ lat, lng })} />
+        <LocationMap lat={latLng.lat} lng={latLng.lng} setLatLng={(lat, lng) => setLatLng({ lat, lng })} onPinMoved={handlePinMoved} />
         <div className="cart-summary">
           {cart.map((i) => <p key={i.key}>{i.name} ({i.variantLabel}) × {i.quantity} — <span className="notranslate" translate="no">{inr(i.price * i.quantity)}</span></p>)}
           <p>Total: <strong className="notranslate" translate="no">{inr(cartTotal)}</strong> <span className="muted">+ delivery fee (told on call)</span></p>

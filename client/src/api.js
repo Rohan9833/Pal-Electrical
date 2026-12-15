@@ -86,6 +86,36 @@ export function compressImage(file, maxSide = 1000) {
   });
 }
 
+// Reverse-geocode a pin/GPS point to checkout address fields using free
+// OpenStreetMap Nominatim. Called only when the customer taps
+// "Use My Current Location" or moves the checkout pin themselves.
+export function mapReverseGeocode(data) {
+  const a = (data && data.address) || {};
+  const area = a.suburb || a.neighbourhood || a.city_district || a.quarter || a.borough || '';
+  const city = a.city || a.town || a.village || a.county || '';
+  const state = a.state || '';
+  const street = [a.house_number, a.road].filter(Boolean).join(' ');
+  const building = a.building || a.amenity || a.house_name || '';
+  const parts = [];
+  for (const p of [building, street, city, state]) {
+    if (p && !parts.some((x) => x.toLowerCase() === String(p).toLowerCase())) parts.push(p);
+  }
+  return {
+    address: parts.join(', '),
+    area,
+    city,
+    state,
+    pincode: String(a.postcode || '').replace(/\D/g, '').slice(0, 6)
+  };
+}
+
+export async function reverseGeocode(lat, lng) {
+  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error('Address lookup failed');
+  return mapReverseGeocode(await res.json());
+}
+
 export const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 export const SHOP = {
   name: 'Pal Electrical Plumbing and Hardware',
