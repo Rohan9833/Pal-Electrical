@@ -1,7 +1,8 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const { slugify, User, Category, Brand, Product, Banner } = require('./models');
+const { User, Category, Brand, Product, Banner } = require('./models');
+const { slugify } = require('./utils/helpers');
 
 const img = (text) => `https://placehold.co/600x600/png?text=${encodeURIComponent(text)}`;
 

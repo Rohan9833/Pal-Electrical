@@ -23,10 +23,28 @@ Orders from anywhere else are accepted silently as low-priority **Requests**.
 
 ```
 client/     Vite + React frontend (customer store + admin panel)
-server/     Express API (server.js, models.js, seed.js)
+server/     Express API (see backend structure below)
 docs/       PROJECT-PLAN.md — complete chat + all 73 points
 templates/  products-template.csv — bulk import template
 package.json  root scripts
+```
+
+### Backend structure (`server/`)
+
+```
+server.js       entry point only (starts app.js; Vercel builds this file)
+app.js          Express app: CORS, JSON, rate limit, DB-wait, routes, 404
+config/         env.js (env vars), db.js (MongoDB connect + wait)
+middleware/     auth.js (JWT + admin guard), error.js, upload.js (multer)
+models/         User, Category, Brand, Product, Banner, Order, Rating, Bill, Image
+controllers/    auth, product, category, order, admin, banner, rating, bill, upload
+routes/         one router per area, mounted under /api by routes/index.js
+utils/          helpers.js (pagination, slug, fuzzy search, cards), crud.js
+uploads/        local-only folder — product/banner photos are stored in
+                MongoDB (served from /api/images/:id) because Vercel's
+                filesystem is read-only; Cloudinary is used instead if its
+                env keys are set
+seed.js         dummy data seeder (npm run seed)
 ```
 
 ## Run locally

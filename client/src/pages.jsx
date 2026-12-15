@@ -6,6 +6,30 @@ import { FilterBar, Pagination, Price, ProductCard, Stars } from './components';
 
 const PRIORITY_AREAS = ['Andheri East', 'Andheri West', 'Jogeshwari', 'Vile Parle', 'Powai', 'Marol', 'Sakinaka'];
 
+// Horizontal swipe via pointer events (touch + mouse drag). Only counts as a
+// swipe past ~40px and more horizontal than vertical, so taps still click and
+// vertical page scroll still works (pair with touch-action: pan-y in CSS).
+// consumeSwiped() lets the click handler ignore the click that follows a swipe.
+function useSwipe(onPrev, onNext) {
+  const start = useRef(null);
+  const swiped = useRef(false);
+  const handlers = {
+    onPointerDown: (e) => { start.current = { x: e.clientX, y: e.clientY, id: e.pointerId }; },
+    onPointerUp: (e) => {
+      const s = start.current; start.current = null;
+      if (!s || s.id !== e.pointerId) return;
+      const dx = e.clientX - s.x; const dy = e.clientY - s.y;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+        swiped.current = true;
+        if (dx < 0) onNext(); else onPrev();
+      }
+    },
+    onPointerCancel: () => { start.current = null; },
+  };
+  const consumeSwiped = () => { const v = swiped.current; swiped.current = false; return v; };
+  return { handlers, consumeSwiped };
+}
+
 function useCatalogMeta() {
   const [brands, setBrands] = useState([]); const [categories, setCategories] = useState([]);
   useEffect(() => {
@@ -170,6 +194,15 @@ export function ProductPage() {
   const [qty, setQty] = useState(1);
   const [error, setError] = useState('');
   const [viewerIdx, setViewerIdx] = useState(null); // fullscreen image viewer
+  const [heroIdx, setHeroIdx] = useState(0); // main image shown (swipe/thumbs)
+  const heroSwipe = useSwipe(() => setHeroIdx((i) => i - 1), () => setHeroIdx((i) => i + 1));
+  const viewerSwipe = useSwipe(
+    () => setViewerIdx((i) => (i === null ? i : i - 1)),
+    () => setViewerIdx((i) => (i === null ? i : i + 1)),
+  );
+
+  // Variant (or product) change: main image resets to that variant's photo.
+  useEffect(() => { setHeroIdx(0); }, [variantId, slug]);
 
   useEffect(() => {
     api(`/api/products/${slug}`).then((d) => {
@@ -199,8 +232,9 @@ export function ProductPage() {
   const variant = product.variants.find((v) => v._id === variantId) || product.variants[0];
   const card = { productId: product._id, slug: product.slug, name: product.name, brand: variant.brand || product.brand, image: variant.image || product.images[0] || '', variant };
   const gallery = [...new Set([card.image, ...(product.images || [])].filter(Boolean))];
-  const viewerPos = viewerIdx === null || !gallery.length ? null
-    : ((viewerIdx % gallery.length) + gallery.length) % gallery.length;
+  const wrap = (i) => (gallery.length ? ((i % gallery.length) + gallery.length) % gallery.length : 0);
+  const heroPos = wrap(heroIdx);
+  const viewerPos = viewerIdx === null || !gallery.length ? null : wrap(viewerIdx);
 
   return (
     <main className="container product-page">
@@ -208,16 +242,28 @@ export function ProductPage() {
       <div className="product-main">
         <div className="product-gallery">
           <div className="hero-wrap">
-            <img className="product-hero" src={card.image || 'https://placehold.co/600x600/png?text=Pal+Electrical'} alt={product.name}
-              onClick={() => gallery.length && setViewerIdx(0)} title="Tap to view full image" />
+            <img key={gallery[heroPos] || 'none'} className="product-hero" draggable={false}
+              src={gallery[heroPos] || 'https://placehold.co/600x600/png?text=Pal+Electrical'} alt={product.name}
+              {...(gallery.length > 1 ? heroSwipe.handlers : {})}
+              onClick={() => { if (heroSwipe.consumeSwiped()) return; if (gallery.length) setViewerIdx(heroPos); }}
+              title={gallery.length > 1 ? 'Swipe for more photos, tap to view full image' : 'Tap to view full image'} />
+            {gallery.length > 1 && (
+              <>
+                <span className="hero-count notranslate" translate="no">{heroPos + 1} / {gallery.length}</span>
+                <span className="hero-dots">{gallery.map((src, i) => <i key={src} className={i === heroPos ? 'on' : ''} />)}</span>
+              </>
+            )}
             {gallery.length > 0 && <span className="hero-zoom-hint">🔍 Tap to view full</span>}
           </div>
-          <div className="thumb-row">
-            {gallery.map((src, i) => (
-              <img key={src} src={src} alt={product.name} loading="lazy" title="Tap to view full image"
-                onClick={() => setViewerIdx(i)} />
-            ))}
-          </div>
+          {gallery.length > 1 && (
+            <div className="thumb-row">
+              {gallery.map((src, i) => (
+                <img key={src} src={src} alt={product.name} loading="lazy" draggable={false}
+                  className={i === heroPos ? 'selected' : ''} title="Tap to show this photo"
+                  onClick={() => setHeroIdx(i)} />
+              ))}
+            </div>
+          )}
         </div>
         <div className="product-info">
           {(variant.brand || product.brand) && <div className="card-brand notranslate" translate="no">{variant.brand || product.brand}</div>}
@@ -264,14 +310,17 @@ export function ProductPage() {
       </>}
 
       {viewerPos !== null && (
-        <div className="img-viewer" role="dialog" aria-label="Full product image" onClick={() => setViewerIdx(null)}>
+        <div className="img-viewer" role="dialog" aria-label="Full product image"
+          {...(gallery.length > 1 ? viewerSwipe.handlers : {})}
+          onClick={() => { if (!viewerSwipe.consumeSwiped()) setViewerIdx(null); }}>
           <button type="button" className="img-viewer-close" aria-label="Close"
             onClick={(e) => { e.stopPropagation(); setViewerIdx(null); }}>×</button>
           {gallery.length > 1 && (
             <button type="button" className="img-viewer-nav img-viewer-prev" aria-label="Previous image"
               onClick={(e) => { e.stopPropagation(); setViewerIdx(viewerPos - 1); }}>‹</button>
           )}
-          <img src={gallery[viewerPos]} alt={product.name} onClick={(e) => e.stopPropagation()} />
+          <img key={gallery[viewerPos]} src={gallery[viewerPos]} alt={product.name} draggable={false}
+            onClick={(e) => e.stopPropagation()} />
           {gallery.length > 1 && (
             <button type="button" className="img-viewer-nav img-viewer-next" aria-label="Next image"
               onClick={(e) => { e.stopPropagation(); setViewerIdx(viewerPos + 1); }}>›</button>
