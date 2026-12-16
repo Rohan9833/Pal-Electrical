@@ -9,7 +9,12 @@ const routes = require('./routes');
 
 const app = express();
 
-app.use(cors({ origin: env.CLIENT_URL ? env.CLIENT_URL.split(',') : true, credentials: true }));
+const allowedOrigins = [
+  ...(env.CLIENT_URL ? env.CLIENT_URL.split(',').map((url) => url.trim()) : []),
+  'https://localhost',
+  'capacitor://localhost',
+];
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: '8mb' }));
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 1200, standardHeaders: true, legacyHeaders: false }));
 
