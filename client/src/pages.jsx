@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, inr, reverseGeocode, SHOP } from './api';
 import { useStore } from './store';
-import { FilterBar, Pagination, Price, ProductCard, Stars } from './components';
+import { FilterBar, Pagination, Price, ProductCard, ProductDetailSkeleton, SkeletonCards, Stars } from './components';
 
 const PRIORITY_AREAS = ['Andheri East', 'Andheri West', 'Jogeshwari', 'Vile Parle', 'Powai', 'Marol', 'Sakinaka'];
 
@@ -112,13 +112,17 @@ function ProductGrid({ params, title }) {
       {title && <h1 className="page-title">{title}</h1>}
       <FilterBar filters={filters} setFilters={setFilters} brands={brands} categories={categories} />
       {error && <p className="alert alert-error">{error}. Is the server running and seeded?</p>}
-      {loading ? <p className="muted center">Loading products...</p>
+      {loading ? <div className="grid" role="status" aria-label="Loading products"><SkeletonCards count={PAGE_SIZE} /></div>
         : cards.length === 0 ? <p className="muted center">No products found. Try another search or call us on <span className="notranslate" translate="no">{SHOP.phones[0]}</span>.</p>
-        : <div className="grid">{cards.map((c) => <ProductCard key={c.cardId} card={c} />)}</div>}
+        : (
+          <div className="grid" {...(loadingMore ? { role: 'status', 'aria-label': 'Loading more products' } : {})}>
+            {cards.map((c) => <ProductCard key={c.cardId} card={c} />)}
+            {loadingMore && <SkeletonCards count={4} />}
+          </div>
+        )}
       {!loading && cards.length > 0 && (
         <>
           <div ref={sentinelRef} aria-hidden="true" />
-          {loadingMore && <p className="muted center">Loading more products...</p>}
           {!hasMore && cards.length > PAGE_SIZE && <p className="muted center">You have seen all products.</p>}
         </>
       )}
@@ -228,7 +232,7 @@ export function ProductPage() {
   }, [viewerIdx === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <main className="container"><p className="alert alert-error">{error}</p></main>;
-  if (!product) return <main className="container"><p className="muted center">Loading...</p></main>;
+  if (!product) return <ProductDetailSkeleton />;
   const variant = product.variants.find((v) => v._id === variantId) || product.variants[0];
   const card = { productId: product._id, slug: product.slug, name: product.name, brand: variant.brand || product.brand, image: variant.image || (variant.images || [])[0] || product.images[0] || '', variant };
   // Selected variant's own photos first, then product photos.

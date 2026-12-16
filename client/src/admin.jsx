@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, compressImage, inr, uploadBannerVideo, uploadImage } from './api';
 import { useStore } from './store';
-import { LanguageLine, Stars } from './components';
+import { AdminProductSkeletonRows, LanguageLine, Stars } from './components';
 import Bills from './bills';
 
 const TABS = [
@@ -189,7 +189,7 @@ function Products() {
   const { showToast } = useStore();
   const [products, setProducts] = useState([]); const [search, setSearch] = useState('');
   const [page, setPage] = useState(1); const [total, setTotal] = useState(0); const [totalPages, setTotalPages] = useState(1);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [loading, setLoading] = useState(true); const [loadingMore, setLoadingMore] = useState(false);
   const [parentProduct, setParentProduct] = useState(null); const [parentMatches, setParentMatches] = useState([]);
   const [form, setForm] = useState(emptyItem());
   const [editing, setEditing] = useState(null); // { productId, variantId } when editing one existing item/variant
@@ -206,7 +206,7 @@ function Products() {
     if (busyRef.current) return;
     busyRef.current = true;
     const requestId = requestRef.current;
-    if (append) setLoadingMore(true);
+    if (append) setLoadingMore(true); else setLoading(true);
     const qs = new URLSearchParams({ page: String(pageToLoad), limit: String(ADMIN_PAGE_SIZE) });
     if (searchTerm) qs.set('search', searchTerm);
     api(`/api/admin/products?${qs}`).then((d) => {
@@ -219,14 +219,14 @@ function Products() {
         return [...prev, ...d.products.filter((x) => !seen.has(x._id))];
       });
     }).catch((e) => { if (requestRef.current === requestId) setError(e.message); })
-      .finally(() => { if (requestRef.current === requestId) { busyRef.current = false; setLoadingMore(false); } });
+      .finally(() => { if (requestRef.current === requestId) { busyRef.current = false; setLoading(false); setLoadingMore(false); } });
   }, []);
 
   // First 10; reset on search change (server-side search across all products).
   useEffect(() => {
     const t = setTimeout(() => {
       requestRef.current += 1; busyRef.current = false;
-      setProducts([]); setPage(1); setTotalPages(1); setLoadingMore(false);
+      setProducts([]); setPage(1); setTotalPages(1); setLoading(true); setLoadingMore(false);
       fetchPage(1, false, search.trim());
     }, search ? 300 : 0);
     return () => clearTimeout(t);
@@ -657,10 +657,11 @@ function Products() {
           </div>
         </div>
       ))}
+      {loading && products.length === 0 && <AdminProductSkeletonRows count={ADMIN_PAGE_SIZE} />}
+      {loadingMore && <AdminProductSkeletonRows count={3} />}
       <div ref={sentinelRef} aria-hidden="true" />
-      {loadingMore && <p className="muted center">Loading more products...</p>}
-      {!hasMore && products.length > 0 && <p className="muted center">Showing {products.length} of {total} products.</p>}
-      {products.length === 0 && <p className="muted center">No products found.</p>}
+      {!hasMore && !loadingMore && products.length > 0 && <p className="muted center">Showing {products.length} of {total} products.</p>}
+      {!loading && products.length === 0 && <p className="muted center">No products found.</p>}
     </section>
   );
 }
