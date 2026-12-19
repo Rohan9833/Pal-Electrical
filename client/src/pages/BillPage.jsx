@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { BillDocument } from '../components/bill/BillDocument';
 import { getGuestOrders } from '../utils/guestOrders';
+import { downloadBillPdf } from '../components/bill/downloadBill';
 
 // Customer's own bill. Opens only after admin acknowledges or delivers the
 // order (server checks). Guest proves it with orderCode + checkout mobile,
@@ -16,6 +17,15 @@ export function BillPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [needMobile, setNeedMobile] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const billRef = useRef(null);
+  const download = async () => {
+    if (!bill || !billRef.current) return;
+    setDownloading(true);
+    try { await downloadBillPdf(billRef.current, bill.invoiceNo); }
+    catch { setError('Download failed. Try Print Bill instead.'); }
+    finally { setDownloading(false); }
+  };
 
   const load = useCallback(async (mobileToUse) => {
     setLoading(true); setError('');
@@ -51,15 +61,16 @@ export function BillPage() {
         )}
         {bill && (
           <p>
-            <button className="btn btn-primary btn-lg" onClick={() => window.print()}>
-              Download / Print Bill
+            <button className="btn btn-primary btn-lg" disabled={downloading} onClick={download}>
+              {downloading ? 'Downloading...' : 'Download Bill'}
             </button>{' '}
+            <button className="btn btn-outline btn-lg" onClick={() => window.print()}>Print Bill</button>{' '}
             <Link className="btn btn-outline" to="/account">My Orders</Link>
           </p>
         )}
-        {bill && <p className="muted">Tap Download, then choose Save as PDF.</p>}
+        {bill && <p className="muted">Download saves the bill PDF directly on your phone.</p>}
       </div>
-      {bill && <div className="bill-scroll"><BillDocument bill={bill} /></div>}
+      {bill && <div className="bill-scroll"><div ref={billRef}><BillDocument bill={bill} /></div></div>}
     </main>
   );
 }

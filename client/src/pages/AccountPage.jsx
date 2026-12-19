@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { api, inr, SHOP } from '../services/api';
 import { PRIORITY_AREAS } from '../utils/constants';
 import { getGuestOrders } from '../utils/guestOrders';
+import { BillDocument } from '../components/bill/BillDocument';
+import { downloadBillPdf } from '../components/bill/downloadBill';
 
 export function AccountPage() {
   const { user, setUser, logout, showToast } = useStore();
@@ -13,6 +15,30 @@ export function AccountPage() {
   const [addr, setAddr] = useState({ label: 'Home', name: '', mobile: '', address: '', area: '', pincode: '' });
   const [error, setError] = useState('');
   const [guestStatus, setGuestStatus] = useState({});
+  const [downloadBill, setDownloadBill] = useState(null);
+  const [downloading, setDownloading] = useState('');
+  const downloadRef = useRef(null);
+
+  // Download button: fetch bill, render it hidden, save PDF directly.
+  useEffect(() => {
+    if (!downloadBill || !downloadRef.current) return;
+    downloadBillPdf(downloadRef.current, downloadBill.invoiceNo)
+      .catch(() => showToast('Download failed. Use View Bill, then Download there.'))
+      .finally(() => { setDownloadBill(null); setDownloading(''); });
+  }, [downloadBill]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const startDownload = async (o, mobile) => {
+    setDownloading(o.orderCode);
+    try {
+      const d = await api('/api/orders/bill', { method: 'POST', body: { orderCode: o.orderCode, mobile: mobile || o.mobile || '' } });
+      setDownloadBill(d.bill);
+    } catch (err) { showToast(err.message); setDownloading(''); }
+  };
+  const hiddenBill = downloadBill ? (
+    <div aria-hidden="true" style={{ position: 'fixed', left: '-10000px', top: 0, width: '794px', background: '#fff' }}>
+      <div ref={downloadRef}><BillDocument bill={downloadBill} /></div>
+    </div>
+  ) : null;
 
   // Guest order status is stale in localStorage — refresh it from server so
   // Download Bill appears the moment admin acknowledges/delivers.
@@ -37,7 +63,14 @@ export function AccountPage() {
     const ready = o.billAvailable || (o.status !== 'cancelled' && (o.acknowledged || o.status === 'delivered'));
     if (o.status === 'cancelled') return <p className="muted">Order cancelled — no bill.</p>;
     if (!ready) return <p className="muted">Bill will be available after the shop acknowledges or delivers your order.</p>;
-    return <p><Link className="btn btn-primary btn-sm" to={`/bill/${o.orderCode}`} state={{ mobile: mobile || o.mobile || '' }}>Download Bill{o.billInvoiceNo ? ` ${o.billInvoiceNo}` : ''}</Link></p>;
+    return (
+      <p>
+        <Link className="btn btn-outline btn-sm" to={`/bill/${o.orderCode}`} state={{ mobile: mobile || o.mobile || '' }}>View Bill{o.billInvoiceNo ? ` ${o.billInvoiceNo}` : ''}</Link>{' '}
+        <button className="btn btn-primary btn-sm" disabled={downloading === o.orderCode} onClick={() => startDownload(o, mobile)}>
+          {downloading === o.orderCode ? 'Downloading...' : 'Download Bill'}
+        </button>
+      </p>
+    );
   };
 
   if (!user) {
@@ -59,6 +92,7 @@ export function AccountPage() {
         </div></div>
         );
       })}
+      {hiddenBill}
     </main>
   );
 }
@@ -118,6 +152,7 @@ export function AccountPage() {
         </div></div>
       ))}
       <button className="btn btn-ghost" onClick={() => { logout(); navigate('/'); }}>Logout</button>
+      {hiddenBill}
     </main>
   );
 }
