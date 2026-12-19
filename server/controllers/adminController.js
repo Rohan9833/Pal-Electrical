@@ -4,6 +4,7 @@ const { User, Order, Bill } = require('../models');
 const { signToken } = require('../middleware/auth');
 const { wrap, bad } = require('../middleware/error');
 const { pageParams, publicUser } = require('../utils/helpers');
+const { ensureBillForOrder } = require('../utils/orderBill');
 
 async function cleanupRequests() {
   await Order.deleteMany({ priority: 'request', status: 'new', createdAt: { $lt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000) } }).catch(() => {});
@@ -31,7 +32,11 @@ exports.alerts = wrap(async (req, res) => {
 exports.acknowledgeOrder = wrap(async (req, res) => {
   const order = await Order.findByIdAndUpdate(req.params.id, { acknowledged: true, acknowledgedAt: new Date() }, { new: true });
   if (!order) return res.status(404).json({ error: 'Order not found' });
-  res.json({ order });
+  // Bill becomes downloadable for the customer from this moment.
+  const bill = await ensureBillForOrder(order).catch(() => null);
+  const out = order.toObject();
+  out.billId = bill ? bill._id : null; out.billInvoiceNo = bill ? bill.invoiceNo : '';
+  res.json({ order: out });
 });
 
 exports.listOrders = wrap(async (req, res) => {
@@ -64,7 +69,11 @@ exports.updateOrderStatus = wrap(async (req, res) => {
     order.salesRecord = { total: order.total, items: order.items, deliveredAt: order.deliveredAt, orderCode: order.orderCode };
   }
   await order.save();
-  res.json({ order });
+  // Delivered also makes the bill downloadable (if acknowledge did not already).
+  const bill = status === 'delivered' ? await ensureBillForOrder(order).catch(() => null) : null;
+  const out = order.toObject();
+  out.billId = bill ? bill._id : null; out.billInvoiceNo = bill ? bill.invoiceNo : '';
+  res.json({ order: out });
 });
 
 exports.deleteOrder = wrap(async (req, res) => {

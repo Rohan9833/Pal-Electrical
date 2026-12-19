@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BillDocument } from './BillDocument';
-import { noAuto, r2, today, emptyRow, totalsOf } from './billUtils';
+import { BillDocument } from '../../components/bill/BillDocument';
+import { noAuto, r2, today, emptyRow, totalsOf } from '../../components/bill/billUtils';
 import { useStore } from '../../context/StoreContext';
 import { api, inr } from '../../services/api';
 

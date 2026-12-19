@@ -2,14 +2,9 @@ const mongoose = require('mongoose');
 const { Bill } = require('../models');
 const { wrap, bad } = require('../middleware/error');
 const { pageParams, r2, amountInWordsIndian } = require('../utils/helpers');
+const { nextInvoiceNo } = require('../utils/orderBill');
 
 // ---- Admin: bills (tax invoices) ----
-
-async function nextInvoiceNo() {
-  const bills = await Bill.find({ invoiceNo: /^PAL-\d+$/i }).select('invoiceNo').lean();
-  const max = bills.reduce((m, b) => Math.max(m, parseInt(String(b.invoiceNo).replace(/\D/g, ''), 10) || 0), 0);
-  return `PAL-${String(max + 1).padStart(4, '0')}`;
-}
 
 async function normalizeBill(body, excludeId) {
   const rawItems = Array.isArray(body.items) ? body.items : [];

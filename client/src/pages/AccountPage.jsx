@@ -12,12 +12,33 @@ export function AccountPage() {
   const [profile, setProfile] = useState({ name: '', mobile: '', email: '', password: '' });
   const [addr, setAddr] = useState({ label: 'Home', name: '', mobile: '', address: '', area: '', pincode: '' });
   const [error, setError] = useState('');
+  const [guestStatus, setGuestStatus] = useState({});
+
+  // Guest order status is stale in localStorage — refresh it from server so
+  // Download Bill appears the moment admin acknowledges/delivers.
+  useEffect(() => {
+    if (user) return;
+    const guestOrders = getGuestOrders();
+    if (!guestOrders.length) return;
+    api('/api/orders/guest-status', {
+      method: 'POST',
+      body: { orders: guestOrders.map((o) => ({ orderCode: o.orderCode, mobile: o.mobile })) }
+    }).then((d) => setGuestStatus(Object.fromEntries((d.statuses || []).map((x) => [x.orderCode, x]))))
+      .catch(() => {});
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
     setProfile({ name: user.name || '', mobile: user.mobile || '', email: user.email || '', password: '' });
     api('/api/orders/my').then((d) => setOrders(d.orders)).catch(() => {});
   }, [user]);
+
+  const billAction = (o, mobile) => {
+    const ready = o.billAvailable || (o.status !== 'cancelled' && (o.acknowledged || o.status === 'delivered'));
+    if (o.status === 'cancelled') return <p className="muted">Order cancelled — no bill.</p>;
+    if (!ready) return <p className="muted">Bill will be available after the shop acknowledges or delivers your order.</p>;
+    return <p><Link className="btn btn-primary btn-sm" to={`/bill/${o.orderCode}`} state={{ mobile: mobile || o.mobile || '' }}>Download Bill{o.billInvoiceNo ? ` ${o.billInvoiceNo}` : ''}</Link></p>;
+  };
 
   if (!user) {
   const guestOrders = getGuestOrders();
@@ -27,13 +48,17 @@ export function AccountPage() {
       <p className="alert alert-warning">You are not logged in. These orders are saved only on this phone/browser and may be deleted if you clear browser data or change phone. Login to save your orders permanently.</p>
       <p><Link className="btn btn-primary" to="/login">Login / Register</Link></p>
       {guestOrders.length === 0 && <p className="muted">No orders yet on this device.</p>}
-      {guestOrders.map((o) => (
+      {guestOrders.map((saved) => {
+        const o = { ...saved, ...(guestStatus[saved.orderCode] || {}) };
+        return (
         <div key={o.orderCode} className="list-row"><div>
-          <strong className="notranslate" translate="no">{o.orderCode}</strong> · {new Date(o.createdAt).toLocaleString('en-IN')}
-          <p>{o.items.map((i) => `${i.productName} (${i.variantLabel}) x${i.quantity}`).join(', ')}</p>
-          <p>Total: <strong className="notranslate" translate="no">{inr(o.total)}</strong> · For status call <a href={`tel:+91${SHOP.phones[0]}`} className="notranslate" translate="no">{SHOP.phones[0]}</a></p>
+          <strong className="notranslate" translate="no">{o.orderCode}</strong> · {new Date(saved.createdAt).toLocaleString('en-IN')}{o.status ? <> · <span className="capitalize">{o.status}</span></> : null}
+          <p>{saved.items.map((i) => `${i.productName} (${i.variantLabel}) x${i.quantity}`).join(', ')}</p>
+          <p>Total: <strong className="notranslate" translate="no">{inr(saved.total)}</strong> · For status call <a href={`tel:+91${SHOP.phones[0]}`} className="notranslate" translate="no">{SHOP.phones[0]}</a></p>
+          {billAction(o, saved.mobile)}
         </div></div>
-      ))}
+        );
+      })}
     </main>
   );
 }
@@ -89,6 +114,7 @@ export function AccountPage() {
           <strong className="notranslate" translate="no">{o.orderCode}</strong> · {new Date(o.createdAt).toLocaleString('en-IN')} · <span className="capitalize">{o.status}</span>
           <p>{o.items.map((i) => `${i.productName} (${i.variantLabel}) x${i.quantity}`).join(', ')}</p>
           <p>Total: <strong className="notranslate" translate="no">{inr(o.total)}</strong> · For status call <a href={`tel:+91${SHOP.phones[0]}`} className="notranslate" translate="no">{SHOP.phones[0]}</a></p>
+          {billAction(o, o.mobile)}
         </div></div>
       ))}
       <button className="btn btn-ghost" onClick={() => { logout(); navigate('/'); }}>Logout</button>

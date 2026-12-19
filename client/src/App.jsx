@@ -4,6 +4,7 @@ import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { AccountPage } from './pages/AccountPage';
 import { BannerPage } from './pages/BannerPage';
+import { BillPage } from './pages/BillPage';
 import { CartPage } from './pages/CartPage';
 import { CategoryPage } from './pages/CategoryPage';
 import { CheckoutPage } from './pages/CheckoutPage';
@@ -68,6 +69,7 @@ export default function App() {
         <Route path="/order-success" element={<OrderSuccessPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/account" element={<AccountPage />} />
+        <Route path="/bill/:orderCode" element={<BillPage />} />
         <Route path="/ratings" element={<RatingsPage />} />
         <Route path="/banner/:id" element={<BannerPage />} />
         <Route path="/admin" element={<AdminPage />} />
