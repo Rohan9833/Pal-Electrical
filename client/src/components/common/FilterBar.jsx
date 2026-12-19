@@ -40,6 +40,3 @@ export function FilterBar({ filters, setFilters, brands, categories }) {
     </div>
   );
 }
-
-// ---- Auto-translate (Google Translate widget, minimally styled) ----
-let translateLoaded = false;

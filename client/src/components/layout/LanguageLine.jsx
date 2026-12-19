@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 
+// ---- Auto-translate (Google Translate widget, minimally styled) ----
+let translateLoaded = false;
 function loadGoogleTranslate() {
   if (translateLoaded || document.getElementById('google-translate-script')) return;
   translateLoaded = true;
