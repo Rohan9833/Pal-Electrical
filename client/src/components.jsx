@@ -2,17 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, inr, SHOP } from './api';
 import { useStore } from './store';
+import { LOGO_SRC } from './logo-data';
 
-// Logo per Rohan's description: circle + smaller inner circle like a border,
-// letter P in centre, simple outline lightning bolt over the circle under the letter.
+// Final shop logo approved by Rohan (2026-12-19): gold double-circle badge,
+// P centre with thunder behind, name + phone curved around.
 export function Logo({ size = 40 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-label="Pal Electrical logo" className="notranslate" translate="no">
-      <circle cx="50" cy="46" r="36" fill="#0b2a4a" stroke="#ffc400" strokeWidth="4" />
-      <circle cx="50" cy="46" r="29" fill="none" stroke="#ffc400" strokeWidth="2" />
-      <text x="50" y="55" fontFamily="Arial, sans-serif" fontSize="32" fontWeight="bold" fill="#fff" textAnchor="middle">P</text>
-      <path d="M55 60 L43 82 L51 82 L45 97 L65 74 L56 74 L63 60 Z" fill="none" stroke="#ffc400" strokeWidth="3" strokeLinejoin="round" />
-    </svg>
+    <img src={LOGO_SRC} width={size} height={size} alt="Pal Electrical logo"
+      className="notranslate" translate="no"
+      style={{ borderRadius: '50%', objectFit: 'cover', background: '#fff', flex: 'none', display: 'block' }} />
   );
 }
 
