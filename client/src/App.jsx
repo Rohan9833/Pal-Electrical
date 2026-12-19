@@ -1,9 +1,20 @@
 import React, { useEffect, useRef } from 'react';
 import { Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
-import { Footer, Header } from './components';
-import { AccountPage, BannerPage, CartPage, CategoryPage, CheckoutPage, HomePage, LoginPage, OrderSuccessPage, ProductPage, RatingsPage, SearchPage } from './pages';
-import AdminPage from './admin';
-import { useStore } from './store';
+import { Header } from './components/layout/Header';
+import { Footer } from './components/layout/Footer';
+import { AccountPage } from './pages/AccountPage';
+import { BannerPage } from './pages/BannerPage';
+import { CartPage } from './pages/CartPage';
+import { CategoryPage } from './pages/CategoryPage';
+import { CheckoutPage } from './pages/CheckoutPage';
+import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
+import { OrderSuccessPage } from './pages/OrderSuccessPage';
+import { ProductPage } from './pages/ProductPage';
+import { RatingsPage } from './pages/RatingsPage';
+import { SearchPage } from './pages/SearchPage';
+import AdminPage from './admin/AdminPage';
+import { useStore } from './context/StoreContext';
 
 // SPA route changes keep scroll position by default — reset to top on every
 // forward navigation (product/category/search/cart/checkout/admin tabs).
