@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { api, inr } from '../services/api';
 
-function OrderRow({ order, compact, onChange }) {
+export function OrderRow({ order, compact, onChange }) {
   const { showToast } = useStore();
   const navigate = useNavigate();
   async function act(path, body, msg) {

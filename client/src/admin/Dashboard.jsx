@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api, inr } from '../services/api';
+import { OrderRow } from './Orders';
 
 export function Dashboard() {
   const [d, setD] = useState(null); const [error, setError] = useState('');

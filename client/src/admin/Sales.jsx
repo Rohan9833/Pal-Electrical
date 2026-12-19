@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api, inr } from '../services/api';
+import { OrderRow } from './Orders';
 
 export function Sales() {
   const [range, setRange] = useState('all'); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
