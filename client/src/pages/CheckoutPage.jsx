@@ -4,6 +4,7 @@ import { useStore } from '../context/StoreContext';
 import { LocationMap } from './components/LocationMap';
 import { api, inr, reverseGeocode } from '../services/api';
 import { PRIORITY_AREAS } from '../utils/constants';
+import { saveGuestOrder } from '../utils/guestOrders';
 
 export function CheckoutPage() {
   const { cart, cartTotal, clearCart, user } = useStore();
@@ -89,6 +90,7 @@ export function CheckoutPage() {
         method: 'POST',
         body: { ...form, lat: latLng.lat, lng: latLng.lng, items: cart.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })) }
       });
+      if (!user) saveGuestOrder(d.order);
       clearCart();
       navigate('/order-success', { state: { order: d.order } });
     } catch (err) { setError(err.message); }

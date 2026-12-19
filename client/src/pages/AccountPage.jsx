@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { api, inr, SHOP } from '../services/api';
 import { PRIORITY_AREAS } from '../utils/constants';
+import { getGuestOrders } from '../utils/guestOrders';
 
 export function AccountPage() {
   const { user, setUser, logout, showToast } = useStore();
@@ -18,7 +19,24 @@ export function AccountPage() {
     api('/api/orders/my').then((d) => setOrders(d.orders)).catch(() => {});
   }, [user]);
 
-  if (!user) return <main className="container narrow center"><h1 className="page-title">My Account</h1><p className="muted">Please login to see your saved addresses and past orders.</p><Link className="btn btn-primary" to="/login">Login / Register</Link></main>;
+  if (!user) {
+  const guestOrders = getGuestOrders();
+  return (
+    <main className="container narrow">
+      <h1 className="page-title">My Orders</h1>
+      <p className="alert alert-warning">You are not logged in. These orders are saved only on this phone/browser and may be deleted if you clear browser data or change phone. Login to save your orders permanently.</p>
+      <p><Link className="btn btn-primary" to="/login">Login / Register</Link></p>
+      {guestOrders.length === 0 && <p className="muted">No orders yet on this device.</p>}
+      {guestOrders.map((o) => (
+        <div key={o.orderCode} className="list-row"><div>
+          <strong className="notranslate" translate="no">{o.orderCode}</strong> · {new Date(o.createdAt).toLocaleString('en-IN')}
+          <p>{o.items.map((i) => `${i.productName} (${i.variantLabel}) x${i.quantity}`).join(', ')}</p>
+          <p>Total: <strong className="notranslate" translate="no">{inr(o.total)}</strong> · For status call <a href={`tel:+91${SHOP.phones[0]}`} className="notranslate" translate="no">{SHOP.phones[0]}</a></p>
+        </div></div>
+      ))}
+    </main>
+  );
+}
 
   async function saveProfile(e) {
     e.preventDefault(); setError('');

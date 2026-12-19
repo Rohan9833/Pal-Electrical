@@ -172,6 +172,7 @@ font { background: transparent !important; box-shadow: none !important; }
 }
 .alert { padding: 11px 14px; border-radius: 10px; }
 .alert-error { background: #fdecea; color: #8a1c12; border: 1px solid #f5c6c0; }
+.alert-warning { background: #fff7e0; color: #7a5b00; border: 1px solid #ffe08a; }
 .success-icon { width: 66px; height: 66px; margin: 18px auto 4px; border-radius: 50%; background: var(--green); color: #fff; font-size: 36px; display: flex; align-items: center; justify-content: center; }
 .google-btn { display: flex; justify-content: center; margin: 8px 0; }
 .list-row { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 13px; margin-bottom: 9px; flex-wrap: wrap; }
