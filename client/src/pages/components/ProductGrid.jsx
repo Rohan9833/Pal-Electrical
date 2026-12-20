@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { FilterBar } from '../../components/common/FilterBar';
 import { ProductCard } from '../../components/product/ProductCard';
 import { SkeletonCards } from '../../components/skeletons/Skeletons';
-import { useCatalogMeta } from '../../hooks/useCatalogMeta';
+import { useStore } from '../../context/StoreContext';
 import { api, SHOP } from '../../services/api';
 
 const PAGE_SIZE = 10;
@@ -13,7 +13,7 @@ export function ProductGrid({ params, title }) {
   const [loading, setLoading] = useState(true); const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [filters, setFilters] = useState({ sort: 'mixed', category: '', brand: '', minPrice: '', maxPrice: '', page: 1 });
-  const { brands, categories } = useCatalogMeta();
+  const { brands, categories } = useStore();
   const paramsKey = JSON.stringify(params);
   // Page is managed by scroll loading, not by filters.
   const { page: _filterPage, ...filterValues } = filters;

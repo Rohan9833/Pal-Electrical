@@ -12,6 +12,7 @@ const redis =
 
 const HOME_KEY = "pal:home:first10";
 const BANNER_KEY = "pal:banner";
+const CATEGORY_KEY = "pal:categories";
 
 async function getHomeCache() {
   if (!redis) return null;
@@ -22,7 +23,6 @@ async function getHomeCache() {
     return null;
   }
 }
-
 async function setHomeCache(data) {
   if (!redis) return;
     console.log("from redis")
@@ -32,7 +32,6 @@ async function setHomeCache(data) {
     /* cache optional */
   }
 }
-
 async function clearHomeCache() {
   if (!redis) return;
     console.log("from redis")
@@ -42,7 +41,6 @@ async function clearHomeCache() {
     /* cache optional */
   }
 }
-
 async function getBannerCache() {
   if (!redis) return null;
   try {
@@ -57,14 +55,34 @@ async function setBannerCache(data) {
     return await redis.set(BANNER_KEY,data,{ ex: 60 * 60 * 24 * 30 })
   }catch{}
 }
-
 async function clearBannerCache(){
   if (!redis) return;
   try{
     await redis.del(BANNER_KEY);
   }catch{}
 }
+async function getCategoryCache() {
+  if (!redis) return null;
+  try {
+    return await redis.get(CATEGORY_KEY);
+  } catch {
+    return null;
+  }
+}
+async function setCategoryCache(data) {
+  if (!redis) return;
+  try {
+    await redis.set(CATEGORY_KEY, data, { ex: 60 * 60 * 24 * 30 });
+  } catch {}
+}
+async function clearCategoryCache() {
+  if (!redis) return;
+  try {
+    await redis.del(CATEGORY_KEY);
+  } catch {}
+}
 module.exports = {
    getHomeCache, setHomeCache, clearHomeCache ,
    getBannerCache, setBannerCache, clearBannerCache,
+   getCategoryCache, setCategoryCache, clearCategoryCache,
 };

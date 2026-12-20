@@ -6,15 +6,13 @@ import { useStore } from '../../context/StoreContext';
 import { api, SHOP } from '../../services/api';
 
 export function Header() {
-  const { cartCount, user, impersonating, stopImpersonation } = useStore();
+  const { cartCount, user, impersonating, stopImpersonation,categories  } = useStore();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
-  const [categories, setCategories] = useState([]);
   const debounceRef = useRef(null);
 
-  useEffect(() => { api('/api/categories').then((d) => setCategories(d.categories)).catch(() => {}); }, []);
 
   function onSearchChange(value) {
     setQuery(value);

@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useCatalogMeta } from '../hooks/useCatalogMeta';
+import { useStore } from '../context/StoreContext';
 import { ProductGrid } from './components/ProductGrid';
 import { api, SHOP } from '../services/api';
 
 export function HomePage() {
   const [banners, setBanners] = useState([]);
   const [bannerIdx, setBannerIdx] = useState(0);
-  const { categories } = useCatalogMeta();
+  const { categories } = useStore();
   useEffect(() => { api('/api/banners').then((d) => setBanners(d.banners)).catch(() => {}); }, []);
   useEffect(() => {
     if (banners.length < 2) return undefined;
