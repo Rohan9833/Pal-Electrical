@@ -35,6 +35,7 @@ export function Footer() {
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} <span className="notranslate" translate="no">{SHOP.name}</span></span>
         <Link to="/ratings" className="rating-link">★ Rate our website</Link>
+        <Link to="/privacy">Privacy Policy</Link>
       </div>
     </footer>
   );

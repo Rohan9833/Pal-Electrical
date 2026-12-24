@@ -11,6 +11,7 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { OrderSuccessPage } from './pages/OrderSuccessPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { ProductPage } from './pages/ProductPage';
 import { RatingsPage } from './pages/RatingsPage';
 import { SearchPage } from './pages/SearchPage';
@@ -71,6 +72,7 @@ export default function App() {
         <Route path="/account" element={<AccountPage />} />
         <Route path="/bill/:orderCode" element={<BillPage />} />
         <Route path="/ratings" element={<RatingsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/banner/:id" element={<BannerPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/admin/:section" element={<AdminPage />} />
