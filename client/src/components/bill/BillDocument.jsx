@@ -57,7 +57,7 @@ export function BillDocument({ bill }) {
               return (
                 <tr key={idx}>
                   <td className="bill-center">{idx + 1}</td>
-                  <td>{item.particulars}</td>
+                  <td className="bill-particulars">{item.particulars}</td>
                   <td className="bill-center">{item.hsn}</td>
                   <td className="bill-center">{fmtNum(item.qty)}</td>
                   <td className="bill-right">{fmtNum(item.rate)}</td>
