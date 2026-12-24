@@ -1,0 +1,75 @@
+name: Build Android AAB (Play Store)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "client/**"
+      - ".github/workflows/build-aab.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Build web app and sync Capacitor
+        working-directory: client
+        env:
+          VITE_API_URL: https://pal-electrical-api.vercel.app
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Decode upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pal-upload-key.jks"
+          ls -l "$RUNNER_TEMP/pal-upload-key.jks"
+
+      - name: Build signed release AAB
+        working-directory: client/android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/pal-upload-key.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew bundleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pal-electrical-release-aab
+          path: client/android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Publish direct AAB download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp client/android/app/build/outputs/bundle/release/app-release.aab Pal-Electrical.aab
+          gh release view latest-aab > /dev/null 2>&1 || gh release create latest-aab --title "Pal Electrical Play Store AAB" --notes "Latest signed Pal Electrical Android App Bundle for Play Console upload."
+          gh release upload latest-aab Pal-Electrical.aab --clobber
