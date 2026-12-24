@@ -7,3 +7,8 @@ server/uploads/*
 !server/uploads/.gitkeep
 *.log
 .DS_Store
+
+# Android signing keys - never commit
+*.jks
+*.keystore
+keystore.properties
