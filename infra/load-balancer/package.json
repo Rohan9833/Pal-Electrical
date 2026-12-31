@@ -1,0 +1,11 @@
+{
+  "name": "pal-load-balancer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Learning load balancer for Pal Electrical backend copies",
+  "main": "balancer.js",
+  "scripts": {
+    "start": "node balancer.js",
+    "start:all": "node start-local.js"
+  }
+}
